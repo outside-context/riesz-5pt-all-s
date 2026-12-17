@@ -1,0 +1,215 @@
+{
+  "schema_version": "1.3",
+  "title": "Square-Pyramid Optimality for the Five-Point Riesz Energy on the Two-Sphere for All Exponents s >= 15 + 25/512",
+  "author": "Whetstone Math",
+  "contact": "whetstone@outside-context.dev",
+  "date": "2026-12",
+  "lean_toolchain": "leanprover/lean4:v4.36.0",
+  "mathlib_rev": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
+  "lean_package": "lean/RieszContinuousS",
+  "lean_files": 45,
+  "audited_lean_declarations": 38,
+  "global_coverage": {
+    "domain": "(0, infinity)",
+    "junctions": [
+      "s* in (15, 15 + 25/512) (TBP and FP(q*(s*/2)) are precisely the global minimizers)",
+      "15 + 25/512 = 15.048828125 (open left limit of Schwartz 2026 Theorem 1.1; closed left endpoint of Theorem 1.2)",
+      "40 (covered on left by Theorem 1.2 and on right by Theorem 1.1; hardened supplementary overlap on [40, 60])"
+    ],
+    "layers": [
+      {
+        "layer": "Layer 1 - Lean v4.36.0 Kernel Proofs",
+        "range": "[40, infinity) global (Theorem 1.1); [15 + 25/512, 16] uniform 2^-16-ball local uniqueness (Proposition 6.3)",
+        "scope": "Global optimality and O(3) x S_5 uniqueness on [40, infinity) via two-pair quantitative symmetrization (zero B&B); supporting uniform-radius 2^-16 continuous-s local uniqueness tube on [15 + 25/512, 16] via 256 contiguous tiles",
+        "tcb": "Lean v4.36.0 kernel + standard axioms [propext, Classical.choice, Quot.sound]"
+      },
+      {
+        "layer": "Layer 2 - Directed-Rounding IEEE-754 FE_UPWARD Joint 8D C++",
+        "range": "[15 + 25/512, 40] (bridge, Theorem 1.2) and [40, 60] (hardened supplementary overlap)",
+        "scope": "7 contiguous segments on [15 + 25/512, 40] (136,318,982 leaves, 840 tube tiles, 0 unresolved boxes) + 2 supplementary overlap segments on [40, 60] (45,998,670 leaves, 94 tiles, 0 unresolved boxes), all executed on the exact final hardened binary enforcing 1 + N_x + N_k = N_leaves + N_open; 220,000 randomized 200-bit Arb AD scalar containment checks across 22,000 unique records including box Hessians and d/dk grad_v F_k (0 skipped, 0 violations) + 20/20 deterministic edge-case guards + 8/8 1-ULP outward-rounding barrier guards + unoptimized -O0 cross-check on [15 + 25/512, 16] reproducing 7,011,756 leaves bit-for-bit",
+        "tcb": "joint8d_riesz.cpp (incl. OpenMP work-stealing control logic), riesz_eval.hpp, rigorous_iv.hpp, GCC 15.3.0 (-O3 -std=c++17 -frounding-math -fno-fast-math -ffp-contract=off -fopenmp; note GCC ignores #pragma STDC FENV_ACCESS ON and documents -frounding-math as experimental, mitigated by persistent per-thread FE_UPWARD with zero mode toggles) on ARM64 Linux, C primitives (sqrt, frexp, ldexp, nearbyint, fabs, isnan, isfinite, isinf, atof), gradual underflow (no FTZ/DAZ), archived logs"
+      },
+      {
+        "layer": "Layer 3 - External Preprint",
+        "range": "(0, 15 + 25/512)",
+        "scope": "TBP unique on (0, s*), TBP & FP(q*) tie at s*, FP(q*) unique on (s*, 15 + 25/512)",
+        "citation": "R. E. Schwartz, arXiv:2301.05090v4 (Sep 2026), Theorem 1.1 and eq. (3); and companion preprint (Nov 2024)"
+      }
+    ]
+  },
+  "theorems": [
+    {
+      "id": "Theorem 1.1",
+      "name": "Unbounded Half-Line Optimality and O(3) x S_5 Uniqueness (s >= 40)",
+      "range": "[40, infinity)",
+      "layer": "Layer 1 (Lean v4.36.0 kernel + standard axioms)",
+      "lean_declarations": [
+        {
+          "name": "RieszContinuousS.HalfLine40.riesz_S2_halfline_40_to_infty_unscaled_optimal",
+          "file": "lean/RieszContinuousS/HalfLine40.lean",
+          "axioms": ["propext", "Classical.choice", "Quot.sound"]
+        },
+        {
+          "name": "RieszContinuousS.HalfLine40.riesz_S2_halfline_40_to_infty_unscaled_unique",
+          "file": "lean/RieszContinuousS/HalfLine40.lean",
+          "axioms": ["propext", "Classical.choice", "Quot.sound"]
+        },
+        {
+          "name": "RieszContinuousS.HalfLine40.riesz_S2_halfline_40_to_infty_optimal",
+          "file": "lean/RieszContinuousS/HalfLine40.lean",
+          "axioms": ["propext", "Classical.choice", "Quot.sound"]
+        },
+        {
+          "name": "RieszContinuousS.HalfLine40.riesz_S2_halfline_40_to_infty_unique",
+          "file": "lean/RieszContinuousS/HalfLine40.lean",
+          "axioms": ["propext", "Classical.choice", "Quot.sound"]
+        },
+        {
+          "name": "RieszContinuousS.HalfLine40.FkSphere_eq_two_rpow_mul_rieszEnergy",
+          "file": "lean/RieszContinuousS/HalfLine40.lean",
+          "axioms": ["propext", "Classical.choice", "Quot.sound"]
+        },
+        {
+          "name": "RieszContinuousS.HalfLine40.isOrtho3_add",
+          "file": "lean/RieszContinuousS/HalfLine40.lean",
+          "axioms": ["propext", "Classical.choice", "Quot.sound"]
+        },
+        {
+          "name": "RieszContinuousS.HalfLine40.isOrtho3_smul",
+          "file": "lean/RieszContinuousS/HalfLine40.lean",
+          "axioms": ["propext", "Classical.choice", "Quot.sound"]
+        },
+        {
+          "name": "RieszContinuousS.HalfLine40.isOrtho3_has_inverse",
+          "file": "lean/RieszContinuousS/HalfLine40.lean",
+          "axioms": ["propext", "Classical.choice", "Quot.sound"]
+        },
+        {
+          "name": "RieszContinuousS.HalfLine40.isOrtho3_bijective",
+          "file": "lean/RieszContinuousS/HalfLine40.lean",
+          "axioms": ["propext", "Classical.choice", "Quot.sound"]
+        }
+      ]
+    },
+    {
+      "id": "Lemma 2.1",
+      "name": "Unique Equilibrium Height q*(k) in (0, 1) and Strict Monotonicity of U(k)",
+      "range": "(0, infinity)",
+      "layer": "Layer 1 (Lean v4.36.0 kernel + standard axioms)",
+      "lean_declarations": [
+        {
+          "name": "RieszContinuousS.ContinuousEnergy.exists_unique_qStar",
+          "file": "lean/RieszContinuousS/ContinuousEnergy.lean",
+          "axioms": ["propext", "Classical.choice", "Quot.sound"]
+        },
+        {
+          "name": "RieszContinuousS.HalfLine40Scalar.Uk_strictAnti",
+          "file": "lean/RieszContinuousS/HalfLine40Scalar.lean",
+          "axioms": ["propext", "Classical.choice", "Quot.sound"]
+        },
+        {
+          "name": "RieszContinuousS.HalfLine40Scalar.Mk_unique_min",
+          "file": "lean/RieszContinuousS/HalfLine40Scalar.lean",
+          "axioms": ["propext", "Classical.choice", "Quot.sound"]
+        }
+      ]
+    },
+    {
+      "id": "Propositions 3.2-3.3",
+      "name": "First-Pair Bootstrap (t < 0.16) and Barycentric Entropy Valley Exclusion (sin d < 0.20)",
+      "range": "[40, infinity)",
+      "layer": "Layer 1 (Lean v4.36.0 kernel + standard axioms)",
+      "lean_declarations": [
+        {
+          "name": "RieszContinuousS.HalfLine40Geom.squarePyramid_onSphere",
+          "file": "lean/RieszContinuousS/HalfLine40Geom.lean",
+          "axioms": ["propext", "Classical.choice", "Quot.sound"]
+        },
+        {
+          "name": "RieszContinuousS.HalfLine40Geom.squarePyramid_pairwise_ne",
+          "file": "lean/RieszContinuousS/HalfLine40Geom.lean",
+          "axioms": ["propext", "Classical.choice", "Quot.sound"]
+        },
+        {
+          "name": "RieszContinuousS.HalfLine40Geom.min_pair_t_lt_016",
+          "file": "lean/RieszContinuousS/HalfLine40Geom.lean",
+          "axioms": ["propext", "Classical.choice", "Quot.sound"]
+        },
+        {
+          "name": "RieszContinuousS.HalfLine40Geom.largest_gap_sin_d_lt_020",
+          "file": "lean/RieszContinuousS/HalfLine40Geom.lean",
+          "axioms": ["propext", "Classical.choice", "Quot.sound"]
+        }
+      ]
+    },
+    {
+      "id": "Theorem 1.2",
+      "name": "Continuous-Exponent Bridge on [15 + 25/512, 40] (with [40, 60] hardened supplementary overlap)",
+      "range": "[15 + 25/512, 40]",
+      "layer": "Layer 2 (FE_UPWARD Joint 8D C++ + 200-bit Arb AD containment suite)",
+      "artifacts": [
+        "cpp/joint8d_riesz.cpp",
+        "cpp/riesz_eval.hpp",
+        "cpp/rigorous_iv.hpp",
+        "cpp/verify_against_arb.py",
+        "cpp/verify_v4_derivs_arb.py",
+        "logs/interval_15_to_16.log",
+        "logs/intervals_16_to_40.log",
+        "logs/intervals_40_to_60.log",
+        "logs/adversarial_tests.log",
+        "logs/crosscheck_O0.log",
+        "logs/arb_check.log"
+      ]
+    },
+    {
+      "id": "Corollary 1.3",
+      "name": "Classification of Five-Point Riesz Minimizers on (0, infinity) (Conditional on Schwartz)",
+      "range": "(0, infinity)",
+      "layer": "Combined Layer 1 + Layer 2 + Layer 3 (Schwartz 2026, 2024)",
+      "depends_on": ["Theorem 1.1", "Theorem 1.2", "Schwartz arXiv:2301.05090v4 Theorem 1.1"]
+    },
+    {
+      "id": "Proposition 6.3",
+      "name": "Supporting Lean 4 Uniform 2^-16-Ball Local Uniqueness Tube on [15 + 25/512, 16]",
+      "range": "[15 + 25/512, 16] (uniform l_infinity radius 2^-16 around fpCP(q*(s/2)), with NonColliding7)",
+      "layer": "Layer 1 (Lean v4.36.0 kernel + standard axioms)",
+      "lean_declarations": [
+        {
+          "name": "RieszContinuousS.TubeCert15To16.riesz_continuous_s_15_25_512_to_16_inner_tube_ball_unique",
+          "file": "lean/RieszContinuousS/TubeCert15To16.lean",
+          "axioms": ["propext", "Classical.choice", "Quot.sound"]
+        },
+        {
+          "name": "RieszContinuousS.TubeCert15To16.riesz_continuous_s_15_25_512_to_16_inner_tube_unique",
+          "file": "lean/RieszContinuousS/TubeCert15To16.lean",
+          "axioms": ["propext", "Classical.choice", "Quot.sound"]
+        },
+        {
+          "name": "RieszContinuousS.TubeCert15To16.nonColliding7_lift7ToSphere_onSphere_and_pairwise_ne",
+          "file": "lean/RieszContinuousS/TubeCert15To16.lean",
+          "axioms": ["propext", "Classical.choice", "Quot.sound"]
+        },
+        {
+          "name": "RieszContinuousS.TubeCert15To16.fpCP_lifted_congruent_squarePyramid",
+          "file": "lean/RieszContinuousS/TubeCert15To16.lean",
+          "axioms": ["propext", "Classical.choice", "Quot.sound"]
+        },
+        {
+          "name": "RieszContinuousS.ContinuousEnergy.gradFk_7_fpCP_zero",
+          "file": "lean/RieszContinuousS/ContinuousEnergy.lean",
+          "axioms": ["propext", "Classical.choice", "Quot.sound"]
+        },
+        {
+          "name": "RieszContinuousS.TubeShard0.tile_000_ok",
+          "file": "lean/RieszContinuousS/TubeShard0.lean",
+          "axioms": ["propext"]
+        },
+        {
+          "name": "RieszContinuousS.TubeShard31.tile_255_ok",
+          "file": "lean/RieszContinuousS/TubeShard31.lean",
+          "axioms": ["propext"]
+        }
+      ]
+    }
+  ]
+}

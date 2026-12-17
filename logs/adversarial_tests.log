@@ -1,0 +1,8 @@
+# Boundary-sensitivity control 1: inner-basin absorption disabled on [15.99, 16.0]
+Joint 8D v4 Continuous-s 5-Point Riesz Prover (FE_UPWARD, zero heuristic padding)
+=== Joint 8D v4 [s=15.990000001, 16.000000000] (ds=0.010000) | Tube=2 tiles (min_gersh=0.1100 [hex=0x1.c277fded9d86p-4], dk in [2.50e-03,2.51e-03], 0.001s) | dmin2=1.636157 rmax=1.201979 ===
+RESULT [15.990000001, 16.000000000] [NO-BASIN] | OPEN=1345 | leaves=3068838 (sym=519969 nat=302305 dk=0 grd=984241 gcf=211108 pgcf=14136 trap=1037079 bas=0) | splits(x=3061778, k=8404) | maxd=160 | 7.87s
+# Boundary-sensitivity control 2: TBP-optimal regime [15.0, 15.04] below s*
+Joint 8D v4 Continuous-s 5-Point Riesz Prover (FE_UPWARD, zero heuristic padding)
+=== Joint 8D v4 [s=15.000000000, 15.040000000] (ds=0.040000) | Tube=16 tiles (min_gersh=0.2155 [hex=0x1.b927bd029c9bap-3], dk in [1.25e-03,1.26e-03], 0.004s) | dmin2=1.618387 rmax=1.213095 ===
+RESULT [15.000000000, 15.040000000] | OPEN=352 | leaves=3798972 (sym=573545 nat=293277 dk=0 grd=998577 gcf=576081 pgcf=115914 trap=1241510 bas=68) | splits(x=3785001, k=14322) | maxd=160 | 11.03s

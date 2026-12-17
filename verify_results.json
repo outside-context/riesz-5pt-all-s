@@ -1,0 +1,112 @@
+{
+  "halfline_constants": {
+    "precision": "200-bit flint.arb",
+    "M20_17_200": 5.406739491317706,
+    "B1_20": 5.41429598434481,
+    "B0_20": 5.447910467686749,
+    "H_vertex_min": 1.0014377741761724,
+    "sign_lock_min": -0.11813929828450725,
+    "tilt_gain": 0.4109433912529851,
+    "tilt_loss": 0.3694836761662194,
+    "tilt_margin": 0.04145971508676575
+  },
+  "qstar_and_gap": {
+    "checked_exponents": 8,
+    "samples": [
+      {
+        "s": 15.048828125,
+        "q_star": 0.139096627757,
+        "U_fp": 6.1473627523,
+        "F_tbp": 6.1473823292,
+        "gap": 1.95769e-05
+      },
+      {
+        "s": 16.0,
+        "q_star": 0.135120730943,
+        "U_fp": 6.0955601653,
+        "F_tbp": 6.1209615769,
+        "gap": 0.0254014117
+      },
+      {
+        "s": 20.0,
+        "q_star": 0.12098340626,
+        "U_fp": 5.9144114398,
+        "F_tbp": 6.0530011522,
+        "gap": 0.1385897125
+      },
+      {
+        "s": 40.0,
+        "q_star": 0.082318753607,
+        "U_fp": 5.404838486,
+        "F_tbp": 6.0009031397,
+        "gap": 0.5960646536
+      },
+      {
+        "s": 60.0,
+        "q_star": 0.064110625714,
+        "U_fp": 5.1461609347,
+        "F_tbp": 6.0000156462,
+        "gap": 0.8538547115
+      },
+      {
+        "s": 80.0,
+        "q_star": 0.053186896672,
+        "U_fp": 4.9832526433,
+        "F_tbp": 6.0000002713,
+        "gap": 1.016747628
+      },
+      {
+        "s": 100.0,
+        "q_star": 0.04579126939,
+        "U_fp": 4.8690219333,
+        "F_tbp": 6.0000000047,
+        "gap": 1.1309780714
+      },
+      {
+        "s": 200.0,
+        "q_star": 0.02810071763,
+        "U_fp": 4.5791199247,
+        "F_tbp": 6.0,
+        "gap": 1.4208800753
+      }
+    ]
+  },
+  "lean_static_audit": {
+    "lean_files": 45,
+    "lean_loc": 15552,
+    "banned_token_hits": 0,
+    "audited_declarations": 38
+  },
+  "joint8d_logs": {
+    "bridge_segments": 7,
+    "bridge_tiles": 840,
+    "bridge_leaves": 136318982,
+    "overlap_segments": 2,
+    "overlap_tiles": 94,
+    "overlap_leaves": 45998670,
+    "adversarial_open_counts": [
+      1345,
+      352
+    ],
+    "crosscheck_O0_segments": 1,
+    "crosscheck_O0_leaves": 7011756
+  },
+  "theorem_map": {
+    "verified_lean_mappings": 23,
+    "total_theorem_entries": 6
+  },
+  "cpp_hex_constants": {
+    "atanh_terms": 11,
+    "exp_terms": 16,
+    "rem_constants": 2,
+    "ln2_cw_verified": true
+  },
+  "arb_log": {
+    "edge_case_guards": 20,
+    "ulp_rounding_guards": 8,
+    "records_checked": 22000,
+    "scalar_checks": 220000,
+    "skipped": 0,
+    "violations": 0
+  }
+}

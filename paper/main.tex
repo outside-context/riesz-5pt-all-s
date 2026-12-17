@@ -1,0 +1,1387 @@
+\pdfoutput=1
+\pdfinfoomitdate=1
+\pdftrailerid{}
+\pdfsuppressptexinfo=-1
+\documentclass[11pt]{article}
+
+\usepackage[margin=1.0in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amsthm,amssymb,mathtools}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage[obeyspaces]{url}
+\usepackage{microtype}
+\usepackage{listings}
+\usepackage[colorlinks=true,linkcolor=black,citecolor=blue,urlcolor=blue]{hyperref}
+
+\emergencystretch=3em
+\clubpenalty=10000
+\widowpenalty=10000
+\newcommand{\code}[1]{{\ttfamily\small\def\_{\textunderscore\penalty0\hskip0pt\relax}#1}}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  columns=fullflexible,
+  frame=single,
+  framesep=4pt,
+  rulecolor=\color{black!25},
+  backgroundcolor=\color{black!2},
+  literate={≤}{{$\le$}}1 {≥}{{$\ge$}}1 {≠}{{$\neq$}}1 {→}{{$\to$}}1 {↔}{{$\leftrightarrow$}}1
+           {∀}{{$\forall$}}1 {∃}{{$\exists$}}1 {∧}{{$\wedge$}}1 {∈}{{$\in$}}1 {ℝ}{{$\mathbb{R}$}}1
+           {ℤ}{{$\mathbb{Z}$}}1 {×}{{$\times$}}1 {⟨}{{$\langle$}}1 {⟩}{{$\rangle$}}1
+           {σ}{{$\sigma$}}1 {⁻¹}{{$^{-1}$}}1 {⁻}{{${}^{-}$}}1
+}
+
+\hypersetup{
+  pdftitle={Square-Pyramid Optimality for the Five-Point Riesz Energy on the Two-Sphere for All Exponents s >= 15 + 25/512},
+  pdfauthor={Whetstone Math},
+  pdfcreator={},
+  pdfproducer={},
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Sp}{S^2}
+\newcommand{\FP}{\mathrm{FP}}
+\newcommand{\TBP}{\mathrm{TBP}}
+\newcommand{\Ecross}{\mathcal{E}_{\mathrm{cross}}}
+\newcommand{\Eapex}{\mathcal{E}_{\mathrm{apex}}}
+\newcommand{\bu}{\mathbf{u}}
+\newcommand{\bv}{\mathbf{v}}
+\newcommand{\bw}{\mathbf{w}}
+\newcommand{\Uzero}{\mathcal{U}_0}
+\newcommand{\Uone}{\mathcal{U}_1}
+\newcommand{\mt}[1]{\text{\ttfamily #1}}
+
+\title{\bfseries Square-Pyramid Optimality for the Five-Point Riesz Energy on the Two-Sphere for All Exponents $s \ge 15 + 25/512$}
+
+\author{Whetstone Math\thanks{\texttt{whetstone@outside-context.dev}. The accompanying computational and formalization archive (Lean~4 package \code{RieszContinuousS}, C++ solver, execution logs, verifier, and \code{SHA256SUMS.txt}) is distributed alongside this manuscript; see Appendices~\ref{app:comp}--\ref{app:lean}.}}
+
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We prove that for every real exponent $s \ge 15 + 25/512$, the unique global minimizer of the five-point Riesz $s$-energy on the unit two-sphere $\Sp \subset \R^3$ is the four-point-base square pyramid $\FP(q^*(s/2))$ with explicitly characterized base depth, up to orthogonal transformations and relabeling. Combined with Schwartz's classification on $(0, 15 + 25/512)$~\cite{Schwartz26,Schwartz24}, this determines the minimizing five-point configurations for all positive Riesz exponents $s \in (0, \infty)$, conditional on that preprint.
+
+On the unbounded half-line $s \ge 40$, we give a self-contained analytic proof that requires no spatial branch-and-bound, no stationarity assumption, and no asymptotic compactness argument. Energy bounds first confine every competitor to two nearly antipodal pairs away from the non-square best-packing continuum. A uniform quantitative comparison between geometric midpoint tilt loss and cross-energy imbalance then forces the pairs into an orthogonal reflection-symmetric frame, and logarithmic convexity forces equal pair heights and square-pyramid symmetry. This half-line theorem is formalized end-to-end in Lean~4 under standard axioms.
+
+The remaining compact interval $[15 + 25/512, 40]$ is resolved by a separate computer-assisted proof using upward-rounded interval arithmetic and adaptive branch-and-bound in joint configuration and exponent space; the shared interval evaluators (including box Hessians and exponent-gradient derivatives) are empirically cross-checked by deterministic edge-case and 1-ULP outward-rounding guards, randomized 200-bit ball-arithmetic containment tests, and an unoptimized (\code{-O0}) cross-check.
+\end{abstract}
+
+% ==============================================================================
+\section{Introduction and Main Results}
+\label{sec:intro}
+
+For a real exponent $s > 0$ and a configuration $P = (p_0, \dots, p_{N-1}) \in (\Sp)^N$ of $N$ pairwise distinct points on the unit two-sphere $\Sp = \{p \in \R^3 : \|p\|_2 = 1\}$, the (unordered-pair) \emph{Riesz $s$-energy} is
+\begin{equation}
+\label{eq:riesz-unscaled}
+E_s(P) \;=\; \sum_{0 \le i < j < N} \|p_i - p_j\|_2^{-s}.
+\end{equation}
+(In negative-exponent extensions $-2 < s < 0$ cited below, the signed potential $-\sum_{i < j} \|p_i - p_j\|_2^{-s}$ is minimized.) Setting $k = s/2 > 0$ and noting that $\|p_i - p_j\|_2^2 = 2(1 - p_i \cdot p_j)$ for unit vectors $p_i, p_j \in \Sp$, it is convenient to work with the positively rescaled energy
+\begin{equation}
+\label{eq:Fk-def}
+F_k(P) \;:=\; 2^k\,E_{2k}(P) \;=\; \sum_{0 \le i < j < N} (1 - p_i \cdot p_j)^{-k}.
+\end{equation}
+Minimizing $E_s$ over $(\Sp)^N$ generalizes Thomson's problem ($s = 1$)~\cite{Thomson04} and connects discrete potential theory, spherical best packing (the Tammes problem, corresponding to $s \to \infty$)~\cite{Tammes30,SvdW51,Whyte52}, and geometric optimization~\cite{Melnyk77,RSZ94,SK97,DLT02,CK07,BBCGKS09,Cohn10,CW12,BHS14,BHS19}. Whereas $N \in \{2, 3, 4, 6, 12\}$ admit universally optimal configurations~\cite{CK07}, the five-point case $N = 5$ has no regular polyhedral minimizer and exhibits a finite-configuration optimization transition between two competing symmetric families:
+\begin{itemize}
+  \item The \emph{triangular bipyramid} ($\TBP$), consisting of two antipodal poles $(0,0,\pm 1)$ and an equatorial regular triangle, with normalized energy
+  \begin{equation}
+  \label{eq:tbp-energy}
+  F_k(\TBP) \;=\; 2^{-k} + 6 + 3\,(2/3)^k \;\xrightarrow{\;k \to \infty\;}\; 6.
+  \end{equation}
+  \item The one-parameter family of \emph{four-point-base square pyramids} $\FP(q)$ ($q \in [0, 1)$), consisting of an apex $(0,0,1)$ and a horizontal regular square base at latitude $z = -q$:
+  \begin{equation}
+  \label{eq:fp-coords}
+  \begin{aligned}
+  \FP(q) \;=\; \bigl\{&(0,0,1),\; (\sqrt{1-q^2}, 0, -q),\; (-\sqrt{1-q^2}, 0, -q),\\
+                      &(0, \sqrt{1-q^2}, -q),\; (0, -\sqrt{1-q^2}, -q)\bigr\},
+  \end{aligned}
+  \end{equation}
+  with normalized energy
+  \begin{equation}
+  \label{eq:Mk-def}
+  M_k(q) \;:=\; F_k(\FP(q)) \;=\; 4\,(1 + 2^{-k-1})(1 - q^2)^{-k} + 4\,(1 + q)^{-k}.
+  \end{equation}
+  As proved in Lemma~\ref{lem:qstar-unique}, for every $k > 0$ the strictly convex function $q \mapsto M_k(q)$ attains a unique minimum on $(0, 1)$ at the unique root $q^*(k) \in (0, 1)$ of
+  \begin{equation}
+  \label{eq:qstar-eq}
+  (1 - q)^{k + 1} \;=\; (2 + 2^{-k})\,q,
+  \end{equation}
+  and its optimal normalized energy $U(k) := M_k(q^*(k))$ satisfies $U(k) \to 4^+$ as $k \to \infty$ (evaluating at $q = k^{-2/3}$ gives $kq \to \infty$ and $kq^2 \to 0$, so $4 < U(k) \le M_k(k^{-2/3}) \to 4$). In particular, any optimal square pyramid in the family $\{\FP(q) : q \in (0, 1)\}$ has base depth $q = q^*(s/2)$ uniquely.
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig1_phase_diagram.pdf}
+\caption{(a) Normalized five-point Riesz energies $2^{s/2}E_s(\TBP)$ and $U(s/2) = 2^{s/2}E_s(\FP(q^*(s/2)))$ across $s \in [12, 80]$, with an inset magnifying the relative energy gap across the transition $s^* \approx 15.048077$ and Schwartz's upper cutoff $15 + 25/512$. (b) Partition of $(0, \infty)$ across Schwartz's preprint~\cite{Schwartz26,Schwartz24} on $(0, 15 + 25/512)$, the upward-rounded Joint 8D bridge $[15 + 25/512, 40]$ (Theorem~\ref{thm:bridge}, with a hardened overlap check on $[40, 60]$), the analytic and Lean~4 half-line proof on $[40, \infty)$ (Theorem~\ref{thm:halfline}), and the supporting Lean~4 local uniqueness tube on $[15 + 25/512, 16]$ (Proposition~\ref{prop:local-tube}).}
+\label{fig:phase}
+\end{figure}
+
+\subsection{Background, Obstruction, and Relation to Prior Art}
+\label{sec:lineage}
+
+The geometric obstruction underlying large-$s$ five-point Riesz minimization originates in classical spherical packing. For $N = 5$ points on $\Sp$, the Tammes best-packing problem~\cite{Tammes30} was solved by Sch\"utte and van der Waerden~\cite{SvdW51}: the maximum minimum chordal distance is $\sqrt{2}$ (angular separation $\pi/2$), and the optimal packing is \emph{not unique}. Placing two antipodal points at the poles leaves a continuous family of optimal packings in which three points lie on the equator at pairwise angular separations at least $\pi/2$, interpolating between the triangular bipyramid and the equatorial square pyramid $\FP(0)$ (hereafter the \emph{non-square Tammes valley}).
+
+Nearly fifty years ago, Melnyk, Knop, and Smith~\cite{Melnyk77} numerically discovered that $\TBP$ loses global Riesz optimality to $\FP(q^*(s/2))$ near $s \approx 15$ (subsequently refined to $s^* \approx 15.048077$), a phenomenon highlighted by Rakhmanov, Saff, and Zhou~\cite{RSZ94} and Saff and Kuijlaars~\cite{SK97}, and formulated as a broader conjecture for completely monotone potentials by Ballinger, Blekherman, Cohn, Giansiracusa, Kelly, and Sch\"urmann~\cite{BBCGKS09} and Cohn~\cite[Conjecture~3.1]{Cohn10}. Notably, a recent preprint by Zhang~\cite{Zhang26} refutes that completely monotone two-family conjecture: for the two-power mixture $V_w(u) = (2/u)^{10} + w(2/u)^{64}$ in squared chordal distance $u = \|p_i - p_j\|_2^2$ (corresponding to Riesz exponents $s = 20$ and $s = 128$, which lie in the pure-Riesz square-pyramid phase by Theorems~\ref{thm:halfline} and~\ref{thm:bridge}), Theorem~1 of~\cite{Zhang26} exhibits a $K_4$-symmetric unequal-depth pyramid competitor---precisely inside the two-parameter family $G_k(t, D)$ analyzed in Section~\ref{sec:logsym}---with strictly lower energy than both $\TBP$ and every square pyramid $\FP(q)$ (and Theorem~1a proves its uniqueness at $w = 1/3$ via Lean~4 \code{native\_decide}). While positive mixtures preserve both the cross-term invariance $(t, D) \mapsto (\sqrt{tD}, \sqrt{tD})$ and logarithmic convexity whenever $k_j t > 1$ holds for every component $k_j$, Zhang's counterexample violates $k_1 t > 1$ for the low-exponent ($s = 20$, $k_1 = 10$) component at the unequal base depths, showing that the pure-power scale lower bound does not transfer automatically to general completely monotone mixtures.
+
+For pure Riesz and related potentials on $\Sp$, rigorous progress advanced in distinct regimes:
+\begin{itemize}
+  \item At the logarithmic limit $s = 0$, Dragnev, Legg, and Townsend~\cite{DLT02} proved $\TBP$ optimality; for $s = -1$ (maximal distance sum), Hou and Shao~\cite{HS11} proved $\TBP$ optimality; and for the biquadratic potential $(1 + p_i \cdot p_j)^2$, Tumanov~\cite{Tumanov13} gave an elementary proof of $\TBP$ optimality.
+  \item In a series of computer-assisted works~\cite{Schwartz13,Schwartz16a,Schwartz16b,Schwartz20,Schwartz24,Schwartz26}, Richard Schwartz established $\TBP$ uniqueness for $s = 1, 2$, extended it to $s \in (-2, 0) \cup (0, 13]$, and in~\cite[Theorem~1.1, eq.~(3), and \S3.6]{Schwartz26} together with~\cite{Schwartz24} proved the existence of a unique transition exponent $s^* \in (15, 15_+)$, where $15_+ := 15 + 25/512$,\footnote{Equation~(3) and p.~25 of~\cite{Schwartz26} define the cutoff explicitly as $15_+ = 15 + 25/512$; the arXiv abstract metadata contains the transposition typo $15 + 512/25$.} such that $\TBP$ is the unique minimizer on $(0, s^*)$, $\TBP$ and a unique $\FP$ are the only two minimizers at $s = s^*$, and a unique $\FP$ is the minimizer on $(s^*, 15_+)$ (with the unique optimal depth given by $q^*(s/2)$ via Lemma~\ref{lem:qstar-unique}; Corollary~3.11 of~\cite{Schwartz26} additionally covers the local region $\Upsilon$ through $15_+$).
+  \item In the asymptotic limit $s \to \infty$, Bondarenko, Hardin, and Saff~\cite{BHS14} (see also~\cite{BHS19}) proved that every accumulation point of global five-point minimizers as $s \to \infty$ is congruent to the equatorial square pyramid $\FP(0)$ and established the normalized limit $\lim_{s\to\infty} 2^{s/2}\inf_P E_s(P) = 4$ (note that configuration convergence $P_s \to \FP(0)$ alone does not determine this energy limit without control of the scaled inner products $s(p_i \cdot p_j)$). Crucially, asymptotic convergence to $\FP(0)$ does not by itself force exact square-pyramid symmetry at finite $s$, because competitors may deform away from $\FP(q^*(s/2))$ at exponent-dependent scales.
+  \item In a recent preprint, Ferudun~\cite{Ferudun26} proved the existence of an unspecified finite threshold $S < \infty$ above which $\FP(q^*(s/2))$ is uniquely optimal, combining~\cite{BHS14} with $o(1/s)$ pinning of minimizers to $\FP(q^*(s/2))$ and a local positive-definite Hessian argument adapted from Kryvonos, Liehr, and Taylor~\cite{KLT26} (who resolved $N = 8$ for $-2 < s < \infty$ in Lean and refuted a completely monotone conjecture of Cohn and Woo~\cite{CW12}). Because that argument relies on asymptotic compactness from~\cite{BHS14}, it does not yield an explicit numerical threshold $S_0$.
+\end{itemize}
+
+\paragraph{Relation to Schwartz's Symmetrization Theorem.}
+Our analytic proof for $s \ge 40$ sits directly in the conceptual lineage of Schwartz's Symmetrization Theorem~\cite[Theorem~3.7, \S3.4 and \S6]{Schwartz26} (see also the symmetrization module~\cite{Schwartz24Sym} in his five-point series). Working in stereographic coordinates on a local region $\Upsilon$ near $K_4$-symmetric configurations, Schwartz defines an explicit two-pair retraction $\Upsilon \to K_4$ mapping $(p_0, p_1, p_2, p_3) \in \Upsilon \setminus K_4$ to axis-reflection-symmetric pairs $(-p_2^* = p_0^* = (x,0),\, -p_1^* = p_3^* = (0,y))$ with $x = \|p_0 - p_2\|/2$ and $y = \|\pi_{02}(p_1 - p_3)\|/2$, and proves $R_s(p^*) < R_s(p)$ for all $s \ge 12$ via computer-assisted inequalities; his subsequent reduction from $K_4$-pyramids to equal-height square pyramids~\cite[Theorem~3.8]{Schwartz26} is proved on the bounded interval $s \in [14, 16]$. Even if one combined~\cite{BHS14} with Schwartz's Theorem~3.7, obtaining an explicit finite threshold on $[S_0, \infty)$ would still require both a quantitative global confinement into $\Upsilon$ and an all-$s \ge S_0$ replacement for Theorem~3.8.
+
+In Sections~\ref{sec:scalar}--\ref{sec:logsym}, we resolve all three pieces analytically on $\Sp$ without computer assistance:
+\begin{enumerate}
+  \item \emph{Computation-free global confinement (\S\ref{sec:geom}):} From the energy inequality $F_k(P) \le U(k)$ alone---assuming neither stationarity nor proximity to $\FP(0)$---we localize two nearly antipodal base pairs and exclude the non-square Tammes valley via a barycentric Gibbs/AM--GM entropy bound.
+  \item \emph{Uniform quantitative tilt dominance (\S\ref{sec:symmetrization}):} In intrinsic midpoint-axis coordinates on $\Sp$, tilting the two pair midpoints away from their common normal can reduce their mean cross inner product by at most $O(k(D/t)\tau^2)$, whereas the induced cross-energy imbalance costs at least $c k^2 \tau^2$. Preliminary localization yields $D/t \le 0.345 k$, giving a uniform one-sided comparison $\Ecross \ge 4(1 - tD)^{-k} e^{0.035 k^2 \tau^2}$ throughout the competitor sublevel set for all $k \ge 20$. This directly reduces $F_k(P)$ to the two-parameter $K_4$-pyramid energy $G_k(t, D)$ in~\eqref{eq:G-bound}.
+  \item \emph{Logarithmic height symmetrization (\S\ref{sec:logsym}):} Upgrading $kt > 0.60$ to $kt > 1$ makes the remaining terms of $G_k(t, D)$ strictly convex in logarithmic coordinates, forcing $t = D = q^*(k)$ and $O(3) \times S_5$ uniqueness for every $s \ge 40$.
+\end{enumerate}
+
+\paragraph{Formalization and Validated-Optimization Context.}
+Formal verification of geometric inequalities inside interactive proof assistants has progressed substantially since the Kepler conjecture~\cite{Hales17,SolovyevHales13,Melquiond16,Lean4}. For the five-point Riesz problem, building on the three-point semidefinite programming framework of Cohn and Woo~\cite{CW12}, recent Lean~4 repositories by Zarco~\cite{Zarco26} ($s = 1, 2$) and Stavrianos~\cite{Stavrianos26} ($s = 1$ Thomson problem, via typed integer SDP certificates) formalize triangular-bipyramid optimality at fixed small-integer exponents. Whereas those works treat fixed integer exponents in the $\TBP$ phase (and Kryvonos, Liehr, and Taylor~\cite{KLT26} formalized eight-point Riesz optimality for all $s > -2$ in Lean), the present work provides, to our knowledge, the first Lean~4 formalization of five-point Riesz optimality in the square-pyramid regime and over an unbounded continuous interval of real exponents, as well as the first explicit analytic threshold $S_0 = 40$. Meanwhile, our compact-interval proof on $[15 + 25/512, 40]$ (Section~\ref{sec:joint8d}) adapts standard techniques of validated global optimization---centered forms, gradient exclusion, preconditioned interval linear algebra, and parameter-dependent branch-and-bound~\cite{Moore66,Neumaier90,HW04,MKC09}---with outward-rounded IEEE-754 transcendental enclosures checked against arbitrary-precision ball arithmetic~\cite{Johansson17}.
+
+\subsection{Statement of Main Results}
+\label{sec:main-results}
+
+We establish square-pyramid optimality and uniqueness across $[15 + 25/512, \infty)$ via two main theorems meeting at $s = 40$. Throughout, two five-point configurations $P, Q : \mathrm{Fin}\,5 \to \Sp$ are congruent modulo $O(3) \times S_5$ if there exist a permutation $\sigma \in S_5$ and an orthogonal linear map $R \in O(3)$ such that $R(P(\sigma(i))) = Q(i)$ for all $i \in \mathrm{Fin}\,5$.
+
+\begin{theorem}[Unbounded Half-Line Optimality and Uniqueness, $s \ge 40$]
+\label{thm:halfline}
+For every real exponent $s \ge 40$ and every configuration $P = (p_0, \dots, p_4)$ of five pairwise distinct points on $\Sp$,
+\begin{equation}
+\label{eq:halfline-opt}
+E_s(\FP(q^*(s/2))) \;\le\; E_s(P),
+\end{equation}
+where $q^*(s/2)$ is the unique root in $(0, 1)$ of~\eqref{eq:qstar-eq} at $k = s/2$. Equality $E_s(P) = E_s(\FP(q^*(s/2)))$ holds if and only if $P$ is congruent to $\FP(q^*(s/2))$ modulo $O(3) \times S_5$.
+\end{theorem}
+
+Theorem~\ref{thm:halfline} is completely self-contained, uses no branch-and-bound and no asymptotic compactness theorem, and is formalized end-to-end in Lean~4~\cite{Lean4} under the standard axioms of Mathlib (Appendix~\ref{app:lean}). Sections~\ref{sec:scalar}--\ref{sec:logsym} give the complete mathematical proof on paper, accompanied by certified rational enclosures for all scalar endpoints in Appendix~\ref{app:rationals}.
+
+\begin{theorem}[Continuous-Exponent Bridge on ${[15 + 25/512, 40]}$]
+\label{thm:bridge}
+For every real exponent $s \in [15 + 25/512, 40]$ and every configuration $P$ of five pairwise distinct points on $\Sp$,
+\begin{equation}
+\label{eq:bridge-opt}
+E_s(\FP(q^*(s/2))) \;\le\; E_s(P),
+\end{equation}
+with equality if and only if $P$ is congruent to $\FP(q^*(s/2))$ modulo $O(3) \times S_5$.
+\end{theorem}
+
+Theorem~\ref{thm:bridge} is proved via a joint eight-dimensional interval branch-and-bound computation in upward-rounded IEEE-754 arithmetic without reliance on standard-library transcendental enclosures (Section~\ref{sec:joint8d} and Appendix~\ref{app:comp}); as an independent local check near the transition, Proposition~\ref{prop:local-tube} also formalizes in Lean~4 a uniform $2^{-16}$-radius local uniqueness tube around the optimal square-pyramid curve on $[15 + 25/512, 16]$.
+
+Combining Theorems~\ref{thm:halfline} and~\ref{thm:bridge} with Schwartz's classification on $(0, 15 + 25/512)$~\cite{Schwartz26,Schwartz24} yields the complete classification on $(0, \infty)$ (conditional on that preprint).
+
+\begin{corollary}[Classification on $(0, \infty)$, Conditional on~\cite{Schwartz26,Schwartz24}]
+\label{cor:all-s}
+Assuming Schwartz's classification~\cite[Theorem~1.1 and eq.~(3)]{Schwartz26} on $(0, 15 + 25/512)$, there exists a unique transition exponent $s^* \in (15, 15 + 25/512)$ such that for five pairwise distinct points on $\Sp$:
+\begin{enumerate}
+  \item For every $s \in (0, s^*)$, $\TBP$ is the unique global minimizer of $E_s$ modulo $O(3) \times S_5$.
+  \item At $s = s^*$, $\TBP$ and $\FP(q^*(s^*/2))$ are precisely the global minimizers of $E_s$ modulo $O(3) \times S_5$.
+  \item For every $s \in (s^*, \infty)$, $\FP(q^*(s/2))$ is the unique global minimizer of $E_s$ modulo $O(3) \times S_5$.
+\end{enumerate}
+\end{corollary}
+\begin{proof}
+Schwartz~\cite[Theorem~1.1]{Schwartz26} establishes assertions (1), (2), and assertion (3) on the open interval $(s^*, 15 + 25/512)$, and Lemma~\ref{lem:qstar-unique} identifies the unique optimal square-pyramid depth as $q = q^*(s/2)$. Theorem~\ref{thm:bridge} covers the closed compact interval $[15 + 25/512, 40]$ (including both endpoints), and Theorem~\ref{thm:halfline} covers $[40, \infty)$. Their union is $(0, \infty)$ with no gap at any junction.
+\end{proof}
+
+\subsection{Verification Architecture and Trust Boundaries}
+\label{sec:trust}
+
+Because this work combines machine-checked proofs in Lean~4, directed-rounding C++ interval branch-and-bound, and external computer-assisted literature, we separate the proof strictly into three verification layers (Table~\ref{tab:trust}):
+\begin{enumerate}
+  \item \emph{Layer~1 (Lean~4 kernel proofs):} Theorem~\ref{thm:halfline} and the supporting local uniqueness tube (Proposition~\ref{prop:local-tube}), verified inside the Lean~\texttt{v4.36.0} kernel using only the standard axioms \code{[propext, Classical.choice, Quot.sound]} and no external numerical oracles.
+  \item \emph{Layer~2 (Directed-rounding C++ interval branch-and-bound):} Theorem~\ref{thm:bridge} on $[15 + 25/512, 40]$ (together with a hardened supplementary overlap check on $[40, 60]$), executed by \code{cpp/joint8d\_riesz.cpp} with shared interval evaluators in \code{cpp/riesz\_eval.hpp} and outward-rounded primitives in \code{cpp/rigorous\_iv.hpp}. Certified interval inequalities do not invoke standard-library \code{exp}, \code{log}, or \code{pow}, nor IEEE \code{fmax}/\code{fmin} (replaced by NaN-propagating helpers \code{iv\_fmax\_nan} and \code{iv\_fmin\_nan}). Its trusted computing base comprises the C++ solver and work-stealing control logic, conforming execution of IEEE-754 binary64 arithmetic with gradual underflow under GCC~15.3.0 (\code{-O3}, \code{-std=c++17}, \code{-frounding-math}, \code{-fno-fast-math}, \code{-ffp-contract=off}, \code{-fopenmp}) on \code{ARM64} Linux---noting explicitly that GCC ignores \code{\#pragma STDC FENV\_ACCESS ON} and documents \code{-frounding-math} as experimental, mitigated here by setting and verifying \code{FE\_UPWARD} once per thread with zero rounding-mode toggles---together with the C primitives \code{sqrt}, \code{frexp}, \code{ldexp}, \code{nearbyint}, \code{fabs}, \code{isnan}, \code{isfinite}, \code{isinf}, and \code{atof}, and the archived execution logs.
+  \item \emph{Layer~3 (External preprint):} Schwartz's computer-assisted classification on $(0, 15 + 25/512)$~\cite{Schwartz26,Schwartz24}, invoked only in Corollary~\ref{cor:all-s}.
+\end{enumerate}
+
+\begin{table}[t]
+\centering
+\caption{Verification layers and trusted computing base across the positive real line $s \in (0, \infty)$.}
+\label{tab:trust}
+\scriptsize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Exponent Range $s$ & Mathematical Result & Layer & Trusted Computing Base \\
+\midrule
+$(0, 15 + 25/512)$ & $\TBP$ on $(0, s^*)$; tie at $s^*$; & Layer~3 & External preprint~\cite{Schwartz26,Schwartz24} \\
+                   & $\FP(q^*)$ on $(s^*, 15 + 25/512)$ & & (computer-assisted proof) \\
+\addlinespace[3pt]
+$[15 + 25/512, 40]$ & Global optimality \& $O(3)\!\times\!S_5$ & Layer~2 & \code{joint8d\_riesz.cpp}, \code{riesz\_eval.hpp}, \\
+                    & uniqueness (Theorem~\ref{thm:bridge}) & & \code{rigorous\_iv.hpp}, GCC~15.3.0 / \code{ARM64} \\
+                    & & & \code{FE\_UPWARD} environment, logs \\
+\addlinespace[3pt]
+$[40, \infty)$ & Global optimality \& $O(3)\!\times\!S_5$ & Layer~1 & Lean~\texttt{v4.36.0} kernel + \\
+               & uniqueness (Theorem~\ref{thm:halfline}) & & standard axioms \\
+\addlinespace[3pt]
+$[40, 60]$ & Supplementary numerical check & Layer~2 & Same final binary as Layer~2 above \\
+(overlap)  & inside Theorem~\ref{thm:halfline} regime & & (redundant with Layer~1) \\
+\addlinespace[3pt]
+$[15 + 25/512, 16]$ & Uniform $2^{-16}$-ball local & Layer~1 & Lean~\texttt{v4.36.0} kernel + \\
+(local tube) & uniqueness (Proposition~\ref{prop:local-tube}) & & standard axioms \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================================
+\section{Optimal Square Pyramids and Analytic Envelopes (\texorpdfstring{$k \ge 20$}{k >= 20})}
+\label{sec:scalar}
+
+Sections~\ref{sec:scalar}--\ref{sec:logsym} give the complete, self-contained proof of Theorem~\ref{thm:halfline} for every real $k = s/2 \ge 20$. Writing $f_k(g) := (1 - g)^{-k}$ for $g \in [-1, 1)$ and $g_{ij} := p_i \cdot p_j$, the normalized energy~\eqref{eq:Fk-def} is $F_k(P) = \sum_{0 \le i < j < 5} f_k(g_{ij})$. All transcendental scalar endpoints used below are certified by explicit rational enclosures in Appendix~\ref{app:rationals}.
+
+\subsection{Strict Convexity of \texorpdfstring{$M_k$}{Mk} and Monotonicity of \texorpdfstring{$U(k)$}{U(k)}}
+
+\begin{lemma}[Unique Equilibrium Height and Monotonicity of $U(k)$]
+\label{lem:qstar-unique}
+For every real $k > 0$:
+\begin{enumerate}
+  \item $q \mapsto M_k(q) = 4(1 + 2^{-k-1})(1 - q^2)^{-k} + 4(1 + q)^{-k}$ is strictly convex on $(0, 1)$ and attains its unique minimum at the unique root $q^*(k) \in (0, 1)$ of~\eqref{eq:qstar-eq}.
+  \item The optimal energy $U(k) = M_k(q^*(k))$ is strictly decreasing on $(0, \infty)$.
+  \item For every $k \ge 20$, $U(k) \le U(20) \le M_{20}(17/200) < 5.41$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+Differentiating~\eqref{eq:Mk-def} with respect to $q \in (0, 1)$ gives
+\begin{equation}
+\label{eq:Mk-deriv}
+M_k'(q) \;=\; 4k(1 + q)^{-k - 1}(1 - q)^{-k - 1}\Bigl((2 + 2^{-k})\,q - (1 - q)^{k + 1}\Bigr).
+\end{equation}
+Since $q \mapsto (1 - q)^{k+1} - (2 + 2^{-k})q$ is continuous and strictly decreasing on $[0, 1]$, equals $1$ at $q = 0$, and equals $-(2 + 2^{-k}) < 0$ at $q = 1$, it has a unique root $q^*(k) \in (0, 1)$. Moreover,
+\[
+M_k''(q) \;=\; 4(1 + 2^{-k-1}) \cdot 2k(1 - q^2)^{-k-2}\bigl(1 + (2k + 1)q^2\bigr) + 4k(k+1)(1 + q)^{-k-2} \;>\; 0
+\]
+for all $q \in (0, 1)$, establishing strict convexity and uniqueness of $q^*(k)$.
+
+For monotonicity of $U(k)$, observe that at $q = q^*(k)$ with $h = 1 - q^2$, the equilibrium identity $(1 - q)^{k+1} = 2(1 + 2^{-k-1})q$ gives $(1 + q)^{-k} / \bigl((1 + 2^{-k-1})h^{-k}\bigr) = 2q/(1 - q)$. Hence
+\[
+\frac{\partial_k M_k(q)\big|_{q=q^*(k)}}{4(1 + 2^{-k-1})h^{-k}}
+\;=\; -\log h - \frac{2^{-k-1}\log 2}{1 + 2^{-k-1}} - \frac{2q}{1 - q}\log(1 + q)
+\;\le\; \frac{q^2}{1 - q^2} - \frac{2q^2}{1 - q^2} \;=\; -\frac{q^2}{1 - q^2} \;<\; 0,
+\]
+using $-\log(1 - u) \le u/(1 - u)$ for $u \in (0, 1)$ and $\log(1 + q) \ge q/(1 + q)$. Since $M_k''(q^*(k)) > 0$, the implicit function theorem gives $q^* \in C^1(0, \infty)$ and the envelope theorem yields $U'(k) = \partial_k M_k(q^*(k)) < 0$ for every $k > 0$. (In the Lean formalization, \code{HalfLine40Scalar.Uk\_strictAnti} deduces strict decrease directly from local right-decrease $U(y) \le M_y(q^*(x)) < U(x)$ and Lipschitz continuity of $U$, avoiding the implicit function theorem.)
+
+Finally, evaluating~\eqref{eq:Mk-def} at $k = 20$ and $q = 17/200$ yields $U(k) \le U(20) \le M_{20}(17/200) < 5407/1000 < 5.41$ for all $k \ge 20$ (Appendix~\ref{app:rationals}).
+\end{proof}
+
+\subsection{Two Explicit Analytic Upper Envelopes}
+
+To eliminate intermediate scales in Sections~\ref{sec:symmetrization}--\ref{sec:logsym} without computing $q^*(k)$ numerically on $[20, \infty)$, we introduce two elementary envelopes:
+\begin{align}
+\Uzero(k) &\;:=\; 4 + 2 e^{-3/5} + \frac{42}{25 k}\left(1 + \log\frac{25 k}{21}\right)
+       \;=\; 4 + 2 e^{-0.6} + \frac{1.68}{k}\left(1 + \log\frac{k}{0.84}\right), \label{eq:U0-def}\\
+\Uone(k) &\;:=\; 4 + 2\left(1 + \frac{1}{k}\right)^{-k} + \frac{4}{k}\left(1 + \log\frac{k}{2}\right). \label{eq:U1-def}
+\end{align}
+
+\begin{proposition}[Universal Envelope Chain]
+\label{prop:envelopes}
+For every real $k \ge 20$,
+\begin{equation}
+\label{eq:envelope-chain}
+U(k) \;<\; \Uone(k) \;<\; \Uzero(k).
+\end{equation}
+\end{proposition}
+\begin{proof}
+We first prove $U(k) \le M_k(1.7/k) < \Uone(k)$ using the trial curve $q = a/k$ with $a = 17/10$ (chosen so $1.7 > 1 + \log 2$, making $e^{-1.7} < \frac{1}{2}e^{-1}$). Set $u = 1/k \in (0, 1/20]$ and define $G_b(u) := (1 + bu)^{-1/u}$ for $u > 0$, $G_b(0) := e^{-b}$. Multiplying $M_k(au) < \Uone(1/u)$ by $1/(4u)$ and rearranging yields the equivalent inequality $\Phi(u) := 1 + \log\frac{1}{2u} - L(u) > 0$, where
+\[
+L(u) \;=\; \frac{(1 + 2^{-1/u-1})(1 - a^2 u^2)^{-1/u} - 1}{u} + \frac{G_a(u) - \tfrac{1}{2}G_1(u)}{u}.
+\]
+The first summand of $L(u)$ is strictly increasing on $(0, 1/20]$: expanding $-\frac{1}{u}\log(1 - a^2 u^2) = \sum_{n=1}^{\infty} \frac{a^{2n} u^{2n-1}}{n}$ shows that both $(1 - a^2 u^2)^{-1/u}$ and $u^{-1}\bigl((1 - a^2 u^2)^{-1/u} - 1\bigr)$ have nonnegative Taylor coefficients, while $2^{-1/u-1}/u$ has positive derivative $2^{-1/u-1}(\log 2 - u)/u^3 > 0$ on $(0, 1/20]$. For the second summand, set $\Delta_G(u) := G_a(u) - \frac{1}{2}G_1(u)$. At $u = 0$, $\Delta_G(0) = e^{-1.7} - \frac{1}{2}e^{-1} < 0$. Differentiating $\log G_b(u) = -\int_0^b (1 + ut)^{-1}\,dt$ twice gives
+\[
+G_b''(u) \;=\; G_b(u)\left[\left(\int_0^b \frac{t\,dt}{(1 + ut)^2}\right)^2 - 2\int_0^b \frac{t^2\,dt}{(1 + ut)^3}\right],
+\]
+whence $|G_b''(u)| \le \max(\frac{b^4}{4}, \frac{2b^3}{3})$ and $|\Delta_G''(u)| \le |G_{1.7}''(u)| + \frac{1}{2}|G_1''(u)| < 3.61 < 10$ on $[0, 1/20]$. By Taylor's formula with integral remainder,
+\[
+\frac{d}{du}\left(\frac{\Delta_G(u) - \Delta_G(0)}{u}\right) \;=\; \frac{1}{u^2}\int_0^u t\,\Delta_G''(t)\,dt \;\ge\; -\frac{10}{2} \;=\; -5,
+\]
+and since $-\Delta_G(0)/u^2 > 0$, we obtain $L'(u) \ge -5$ on $(0, 1/20]$. Therefore
+\[
+\Phi'(u) \;=\; -\frac{1}{u} - L'(u) \;\le\; -20 + 5 \;=\; -15 \;<\; 0 \qquad (\forall u \in (0, 1/20]).
+\]
+Thus $\Phi(u) \ge \Phi(1/20) > 0$, because at $k = 20$ we have $M_{20}(17/200) < 5407/1000 < 5.41 < 2707/500 < \Uone(20)$ (Appendix~\ref{app:rationals}), yielding the strict inequality $U(k) \le M_k(1.7/k) < \Uone(k)$ for all $k \ge 20$.
+
+For $\Uone(k) < \Uzero(k)$, write
+\[
+\Uzero(k) - \Uone(k) \;=\; 2\bigl(e^{-0.6} - (1 + 1/k)^{-k}\bigr) + \frac{c_0 - 2.32\log k}{k},
+\]
+where $c_0 := 1.68(1 - \log 0.84) - 4(1 - \log 2) < 3/4$. The first term is strictly increasing in $k > 0$ because $(1 + 1/k)^{-k}$ is strictly decreasing. The derivative of the second term is $(2.32\log k - (c_0 + 2.32))/k^2 > 0$ for all $k \ge 20$ (since $2.32\log 20 > 6.9 > c_0 + 2.32$). At $k = 20$, $\Uzero(20) > 5447/1000 > 1083/200 > \Uone(20)$ (Appendix~\ref{app:rationals}). Hence $\Uone(k) < \Uzero(k)$ for all $k \ge 20$.
+\end{proof}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig3_pyramid_envelopes.pdf}
+\caption{(a) Exact equilibrium square-pyramid depth $q^*(s/2)$ across $s \in [15 + 25/512, 200]$, compared with the leading Lambert-$W$ asymptotic $W(k/2)/k$ and the analytic trial curve $1.7/k$ used in Proposition~\ref{prop:envelopes}. (b) Minimal normalized energy $U(k)$ bounded strictly below the explicit envelopes $\Uone(k)$ and $\Uzero(k)$ and the constant $5.41$ on $s \in [40, 200]$, with an inset magnifying the $s = 40$ ($k = 20$) separation.}
+\label{fig:envelopes}
+\end{figure}
+
+\subsection{Immediate Pairwise and Aggregate Dot-Product Bounds}
+
+From this point through Section~\ref{sec:logsym}, fix $k \ge 20$ and a configuration $P = (p_0, \dots, p_4)$ of five pairwise distinct points on $\Sp$ satisfying the competitor assumption
+\begin{equation}
+\label{eq:comp}
+F_k(P) \;\le\; U(k) \;<\; 5.41.
+\end{equation}
+Because $-\log(1 - g) \ge g$ for all $g < 1$, every interaction term satisfies $f_k(g) = (1 - g)^{-k} \ge e^{kg}$. Four elementary inequalities follow immediately for all $k \ge 20$ (rational certifications in Appendix~\ref{app:rationals}):
+\begin{enumerate}
+  \item \emph{Single-edge upper bound:} Every pair $i < j$ satisfies $e^{k g_{ij}} \le F_k(P) < 5.41$, hence
+  \begin{equation}
+  \label{eq:dot-085}
+  g_{ij} \;<\; \frac{\log 5.41}{k} \;\le\; \frac{\log 5.41}{20} \;<\; 0.085.
+  \end{equation}
+  \item \emph{Aggregate positive-part budget:} Since $e^u \ge eu$ for all $u \ge 0$, summing over pairs with $g_{ij} > 0$ gives $ek\sum_{i < j} (g_{ij})_+ \le F_k(P) < 5.41$, hence
+  \begin{equation}
+  \label{eq:pos-010}
+  \sum_{0 \le i < j < 5} (g_{ij})_+ \;<\; \frac{5.41}{20 e} \;<\; 0.10.
+  \end{equation}
+  \item \emph{Two-edge average:} By Jensen's inequality on $e^{kg}$, any two distinct unordered pairs satisfy
+  \begin{equation}
+  \label{eq:avg2-005}
+  \frac{g_1 + g_2}{2} \;<\; \frac{\log(5.41/2)}{k} \;\le\; \frac{\log(5.41/2)}{20} \;<\; 0.05.
+  \end{equation}
+  \item \emph{Four-edge average:} Similarly, any four distinct unordered pairs satisfy
+  \begin{equation}
+  \label{eq:avg4-00152}
+  \frac{g_1 + g_2 + g_3 + g_4}{4} \;<\; \frac{\log(5.41/4)}{k} \;\le\; \frac{\log(5.41/4)}{20} \;<\; 0.0152.
+  \end{equation}
+\end{enumerate}
+
+% ==============================================================================
+\section{First-Pair Localization and Valley Exclusion}
+\label{sec:geom}
+
+Select an unordered pair of points in $P$ with minimum midpoint length:
+\begin{equation}
+\label{eq:t-def}
+t \;:=\; \min_{0 \le i < j < 5} \left\|\frac{p_i + p_j}{2}\right\|_2.
+\end{equation}
+Write this pair as $A_\pm = c \pm \alpha \bu$, where $c = (A_+ + A_-)/2$, $|c| = t$, $\alpha = \sqrt{1 - t^2}$, and $\bu \in \Sp$ satisfies $\bu \perp c$. Since $A_+ \cdot A_- = 2t^2 - 1$, the minimum dot product among all ten pairs is $-\mu_{\min} := -(1 - 2t^2)$.
+
+\subsection{Gram-Matrix Floor and Three-Step Bootstrap (\texorpdfstring{$t < 0.16$}{t < 0.16})}
+
+\begin{lemma}[Crude Gram-Matrix Bound]
+\label{lem:gram}
+Every competitor $P$ satisfying~\eqref{eq:comp} obeys $0 < t < 0.43$.
+\end{lemma}
+\begin{proof}
+Let $G = (g_{ij})_{i,j=0}^4$ be the $5 \times 5$ Gram matrix of $P$. Since $p_i \in \Sp \subset \R^3$, $G$ is positive semidefinite of rank at most $3$ with $\operatorname{tr}(G) = 5$. By Cauchy--Schwarz on its at most three positive eigenvalues $\lambda_1, \lambda_2, \lambda_3$,
+\[
+5 + 2\sum_{i < j} g_{ij}^2 \;=\; \operatorname{tr}(G^2) \;=\; \sum_{m=1}^3 \lambda_m^2 \;\ge\; \frac{1}{3}\left(\sum_{m=1}^3 \lambda_m\right)^2 \;=\; \frac{25}{3},
+\]
+so $\sum_{i < j} g_{ij}^2 \ge 5/3$. Likewise $0 \le \bigl\|\sum_{i=0}^4 p_i\bigr\|_2^2 = 5 + 2\sum_{i < j} g_{ij}$ gives $\sum_{i < j} g_{ij} \ge -5/2$. Combining this with~\eqref{eq:pos-010}, the sum of magnitudes of negative dot products obeys $\sum_{i < j} (g_{ij})_- = \sum_{i < j}(g_{ij})_+ - \sum_{i < j} g_{ij} < 2.60$. In particular, at least one pair has $g_{ij} < 0$ (since $g_{ij} \ge 0$ for all pairs would contradict $\sum g_{ij} < 0.10$ and $\sum g_{ij}^2 \ge 5/3$), so $\mu_{\min} = \max_{i < j}(-g_{ij}) > 0$. Using $g_{ij}^2 \le \mu_{\min}\,(g_{ij})_-$ for $g_{ij} < 0$ and $g_{ij}^2 < 0.085\,(g_{ij})_+$ for $g_{ij} > 0$,
+\[
+\frac{5}{3} \;\le\; \sum_{i < j} g_{ij}^2 \;<\; 2.60\,\mu_{\min} + 0.085 \cdot 0.10,
+\]
+whence $\mu_{\min} = 1 - 2t^2 > 0.63775$ and $t < 0.4256 < 0.43$. Finally, if $t = 0$, then $A_+ = -A_-$, so the six interactions between $A_\pm$ and the remaining three points $P_0, P_1, P_2$ satisfy $\sum_{i=0}^2 \bigl(f_k(\bu \cdot P_i) + f_k(-\bu \cdot P_i)\bigr) \ge \sum_{i=0}^2 (e^{k \bu \cdot P_i} + e^{-k \bu \cdot P_i}) \ge 6$, contradicting $F_k(P) < 5.41$. Thus $t > 0$.
+\end{proof}
+
+Now decompose the remaining three points along the axis $\bu$ as $P_i = r_i e_i + z_i \bu$ ($i \in \{0, 1, 2\}$), where $r_i = \sqrt{1 - z_i^2}$ and $e_i \in \bu^\perp \cap \Sp$. Their dot products with $A_\pm$ are $c \cdot P_i \pm \alpha z_i$. If $t \le T$ for a known upper bound $T \in (0, 1)$, set
+\begin{equation}
+\label{eq:boot-params}
+\alpha_0 := \sqrt{1 - T^2}, \qquad Z := \frac{0.085 + T}{\alpha_0}, \qquad r_{\min} := \sqrt{1 - Z^2}, \qquad \vartheta := \arcsin\frac{0.085 + Z^2}{r_{\min}^2}.
+\end{equation}
+Since $\max(c \cdot P_i + \alpha z_i, c \cdot P_i - \alpha z_i) = c \cdot P_i + \alpha |z_i| < 0.085$ and $c \cdot P_i \ge -t \ge -T$, we obtain $|z_i| \le Z$ and $r_i \ge r_{\min}$. Moreover, for any distinct $i, j \in \{0, 1, 2\}$, $r_i r_j (e_i \cdot e_j) + z_i z_j = P_i \cdot P_j < 0.085$ implies $e_i \cdot e_j < (0.085 + Z^2)/r_{\min}^2 = \sin\vartheta$, so any two projected directions $e_i, e_j$ are separated by an angle at least $\pi/2 - \vartheta$.
+
+\begin{proposition}[Three-Step First-Pair Bootstrap]
+\label{prop:bootstrap}
+Every competitor $P$ satisfying~\eqref{eq:comp} obeys $t < 0.16$.
+\end{proposition}
+\begin{proof}
+Suppose $t \in [T_{\mathrm{next}}, T]$ for one of the three rows $(T, T_{\mathrm{next}}) = (0.43, 0.34)$, $(0.34, 0.26)$, or $(0.26, 0.16)$ of Table~\ref{tab:boot}. In every row, $t r_{\min} \ge T_{\mathrm{next}} r_{\min} > 0.149 > 0.05$, so $\Psi := \arcsin(0.05/(t r_{\min})) \in (0, \pi/2)$ is well-defined. Measure the planar angles $\theta_i$ of $e_i$ from $-c/t \in \bu^\perp \cap \Sp$. By~\eqref{eq:avg2-005}, the average of $c \cdot P_i \pm \alpha z_i$ obeys $c \cdot P_i = -t r_i \cos\theta_i < 0.05$, so $\cos\theta_i > -0.05/(t r_{\min})$, and we may choose $\theta_i \in [-\frac{\pi}{2} - \Psi, \frac{\pi}{2} + \Psi]$. Relabel the three remaining points so that their angles are ordered $\theta_1 < \theta_0 < \theta_2$, and write
+\[
+\theta_2 - \theta_1 = \pi + 2\delta, \qquad \mu = \frac{\theta_1 + \theta_2}{2}, \qquad \tilde{D} := \left\|\frac{P_1 + P_2}{2}\right\|_2.
+\]
+By minimality of $t$ in~\eqref{eq:t-def}, we must have $t \le \tilde{D}$.
+
+Setting $\zeta_i := z_i/r_i$ for $i = 1, 2$, direct expansion of $\tilde{D}^2 = \frac{1}{2}(1 + P_1 \cdot P_2)$ gives
+\[
+\tilde{D}^2 \;=\; \frac{r_1 r_2}{2}\Bigl[\sqrt{(1 + \zeta_1^2)(1 + \zeta_2^2)} - \cos(2\delta) + \zeta_1 \zeta_2\Bigr]
+\;\le\; \sin^2\delta + \frac{(|\zeta_1| + |\zeta_2|)^2}{4},
+\]
+using $\sqrt{(1 + \zeta_1^2)(1 + \zeta_2^2)} \le 1 + \frac{1}{2}(\zeta_1^2 + \zeta_2^2)$ and $r_1 r_2 \le 1$. Choose signs $\sigma_i \in \{\pm 1\}$ so that $\sigma_i z_i = |z_i|$, and consider the two distinct unordered edges $g_i := A_{\sigma_i} \cdot P_i = c \cdot P_i + \alpha |z_i|$ ($i = 1, 2$). Because $g_i \le (g_i)_+$ and $r_i \ge r_{\min} > 0$,
+\[
+\sum_{i=1,2} \frac{g_i}{r_i} \;\le\; \sum_{i=1,2} \frac{(g_i)_+}{r_i} \;\le\; \frac{1}{r_{\min}} \sum_{i=1,2} (g_i)_+ \;<\; \frac{0.10}{r_{\min}}
+\]
+by~\eqref{eq:pos-010}. Noting that $\frac{c \cdot P_1}{r_1} + \frac{c \cdot P_2}{r_2} = -t(\cos\theta_1 + \cos\theta_2) = 2t\sin\delta\cos\mu$, we obtain $\alpha(|\zeta_1| + |\zeta_2|) \le \frac{0.10}{r_{\min}} - 2t\sin\delta\cos\mu \le \frac{0.10}{r_{\min}} + 2t|\sin\delta|$, and hence
+\begin{equation}
+\label{eq:D2-boot}
+\tilde{D}^2 \;\le\; \sin^2\delta + \left(\frac{0.05/r_{\min} + t|\sin\delta|}{\alpha}\right)^2.
+\end{equation}
+We bound $|\sin\delta|$ according to the sign of $\delta$:
+\begin{itemize}
+  \item \emph{Case $\delta < 0$:} Write $\phi := \theta_0 - \mu$. Since both adjacent gaps $\theta_0 - \theta_1$ and $\theta_2 - \theta_0$ are at least $\pi/2 - \vartheta$, we have $|\phi| \le \vartheta + \delta < \vartheta$, so $e_0 \cdot e_1 + e_0 \cdot e_2 = 2|\sin\delta|\cos\phi \ge 2|\sin\delta|\cos\vartheta$. Writing $e_0 \cdot e_i = \frac{P_0 \cdot P_i}{r_0 r_i} - \zeta_0 \zeta_i$ and summing over $i = 1, 2$ using $P_0 \cdot P_i \le (P_0 \cdot P_i)_+$ together with $|\zeta_0| \le Z/r_{\min}$ gives
+  \[
+  2|\sin\delta|\cos\vartheta \;\le\; \frac{(P_0 \cdot P_1)_+ + (P_0 \cdot P_2)_+}{r_{\min}^2} + \frac{Z}{r_{\min}}(|\zeta_1| + |\zeta_2|).
+  \]
+  Writing $S_1 := (P_0 \cdot P_1)_+ + (P_0 \cdot P_2)_+$ and $S_2 := (A_{\sigma_1} \cdot P_1)_+ + (A_{\sigma_2} \cdot P_2)_+$, each sum is bounded above by $0.10$ by~\eqref{eq:pos-010}, and combining the two estimates gives
+  \[
+  2|\sin\delta|\cos\vartheta \;\le\; \frac{S_1}{r_{\min}^2} + \frac{Z}{r_{\min}}\cdot\frac{S_2/r_{\min} + 2t|\sin\delta|}{\alpha}
+  \;\le\; \frac{0.10}{r_{\min}^2} + \frac{Z}{r_{\min}}\cdot\frac{0.10/r_{\min} + 2t|\sin\delta|}{\alpha},
+  \]
+  and therefore
+  \begin{equation}
+  \label{eq:neg-d}
+  |\sin\delta| \;\le\; \frac{\frac{0.05}{r_{\min}^2}(1 + Z/\alpha_0)}{\cos\vartheta - \frac{ZT}{r_{\min}\alpha_0}},
+  \end{equation}
+  whenever the denominator is positive.
+  \item \emph{Case $\delta \ge 0$:} Since $\theta_2 - \theta_1 = \pi + 2\delta \le \pi + 2\Psi$, we have $\delta \le \Psi$, so $t\sin\delta \le 0.05/r_{\min}$. A sharper bound follows from the four-edge average~\eqref{eq:avg4-00152} applied to $\{A_\pm P_1, A_\pm P_2\}$, which gives $\frac{1}{2}(c \cdot P_1 + c \cdot P_2) < 0.0152$. Distinguishing whether both $c \cdot P_i$ are positive (giving $t\sin\delta\cos\mu < 0.0152/r_{\min}$) or at least one is nonpositive (giving $t\sin\delta\cos\mu \le \frac{1}{2}(c\cdot P_1 + c\cdot P_2) + \frac{1}{2}(r_{\min}^{-1} - 1)\cdot 0.05 < 0.0152 + 0.025(r_{\min}^{-1} - 1)$), the latter bound dominates in both subcases. Because $|\mu| \le \Psi - \delta \le \Psi$, $\cos\mu \ge \sqrt{1 - (0.05/(t r_{\min}))^2}$, giving
+  \begin{equation}
+  \label{eq:pos-d}
+  t\sin\delta \;\le\; \frac{0.0152 + 0.025(r_{\min}^{-1} - 1)}{\sqrt{1 - (0.05/(t r_{\min}))^2}}.
+  \end{equation}
+\end{itemize}
+
+Applying~\eqref{eq:D2-boot}--\eqref{eq:pos-d} iteratively using the exact rational outward-relaxed parameters of Table~\ref{tab:boot} (certified in Appendix~\ref{app:rationals}) yields $\tilde{D} < T_{\mathrm{next}}$ whenever $t \in [T_{\mathrm{next}}, T]$, contradicting $t \le \tilde{D}$. Starting from Lemma~\ref{lem:gram} ($t < 0.43$), the chain $0.43 \to 0.34 \to 0.26 \to 0.16$ concludes $t < 0.16$.
+\end{proof}
+
+\begin{table}[t]
+\centering
+\caption{Three-step finite bootstrap certifying $t < 0.43 \Rightarrow t < 0.34 \Rightarrow t < 0.26 \Rightarrow t < 0.16$. Rows 1--2 use $t\sin\delta \le 0.05/r_{\min}$ for $\delta \ge 0$; Row 3 uses the refined four-edge bound~\eqref{eq:pos-d}. All five left columns are exact rational inputs whose implied $\tilde{D}$ upper bounds are certified in Appendix~\ref{app:rationals}.}
+\label{tab:boot}
+\small
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+Assumed $T$ & $\alpha_0 \ge$ & $Z \le$ & $r_{\min} \ge$ & $\cos\vartheta \ge$ & $\delta < 0$: $\tilde{D} <$ & $\delta \ge 0$: $\tilde{D} <$ (for $t \ge T_{\mathrm{next}}$) \\
+\midrule
+$0.43$ & $0.902$ & $0.572$ & $0.820$ & $0.780$ & $0.336 < 0.34$ & $0.225 < 0.34$ \\
+$0.34$ & $0.940$ & $0.453$ & $0.891$ & $0.930$ & $0.164 < 0.26$ & $0.247 < 0.26$ \\
+$0.26$ & $0.965$ & $0.358$ & $0.933$ & $0.960$ & $0.123 < 0.16$ & $0.136 < 0.16$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Barycentric Entropy Exclusion of the Non-Square Tammes Valley}
+
+With $t < 0.16$, the parameters~\eqref{eq:boot-params} sharpen immediately to
+\begin{equation}
+\label{eq:post-boot}
+t < 0.16, \qquad \alpha > 0.987, \qquad |z_i| < 0.249, \qquad r_i > 0.968, \qquad \vartheta < 0.16.
+\end{equation}
+Every pair among the three projected directions $e_0, e_1, e_2 \in \bu^\perp \cap \Sp$ therefore has cyclic angular separation at least $\frac{\pi}{2} - 0.16$. Choose a \emph{largest cyclic gap} $\Delta_0 \in [\frac{2\pi}{3}, \pi + 0.32]$ among the three projected points; label its two boundary points $B_+, B_-$ (forming the second base pair) and the remaining point $N$ (the apex candidate). Rotating the equatorial basis of $\bu^\perp$ around $\bu$ to align with the bisector of $\Delta_0$ places the three unit directions at
+\begin{equation}
+\label{eq:valley-coords}
+e_1 = (\sin d, \cos d), \qquad e_2 = (\sin d, -\cos d), \qquad e_0 = (-\cos\phi, \sin\phi),
+\end{equation}
+where $\Delta_0 = \pi - 2d$, so that
+\begin{equation}
+\label{eq:d-phi-bounds}
+-0.16 \;\le\; d \;\le\; \frac{\pi}{6}, \qquad |\phi| \;\le\; d + 0.16.
+\end{equation}
+
+\begin{proposition}[Barycentric Entropy Exclusion of the Tammes Valley]
+\label{prop:entropy}
+Every competitor $P$ satisfying~\eqref{eq:comp} obeys $\sin d < 0.20$.
+\end{proposition}
+\begin{proof}
+Suppose for contradiction that $\sin d \ge 0.20$ (so $d \in [\arcsin(0.20), \pi/6]$). Then the three cyclic gaps are $\Delta_0 = \pi - 2d$ (opposite $e_0$) and $\Delta_1, \Delta_2$ (opposite $e_1, e_2$), each strictly less than $\pi$. Consequently the origin of $\bu^\perp$ lies strictly inside the triangle with vertices $r_0 e_0, r_1 e_1, r_2 e_2$, and there exist unique strictly positive barycentric weights $\lambda_0, \lambda_1, \lambda_2$ summing to $1$ such that
+\begin{equation}
+\label{eq:balance}
+\lambda_0 r_0 e_0 + \lambda_1 r_1 e_1 + \lambda_2 r_2 e_2 \;=\; 0.
+\end{equation}
+Explicitly, $\lambda_i = \tilde{\lambda}_i / (\tilde{\lambda}_0 + \tilde{\lambda}_1 + \tilde{\lambda}_2)$ with $\tilde{\lambda}_i = (\sin\Delta_i)/r_i$. We bound all three weights:
+\begin{itemize}
+  \item For $\lambda_0$: $\sin\Delta_0 = \sin(2d) \ge 2(0.20)\sqrt{1 - 0.20^2} > 0.3919$ on $d \in [\arcsin(0.20), \pi/6]$, while $\tilde{\lambda}_1 + \tilde{\lambda}_2 \le 2/r_{\min} < 2/0.968$, giving $\lambda_0 \ge \frac{0.3919}{0.3919 + 2/0.968} > 0.1594 > 0.158$.
+  \item For $\lambda_1, \lambda_2$: since $\Delta_0 \ge \max(\Delta_1, \Delta_2)$ and $\Delta_1 + \Delta_2 = \pi + 2d$ with each $\Delta_j \ge \frac{\pi}{2} - 0.16$, the largest possible value of $\Delta_1$ or $\Delta_2$ occurs when the other equals $\frac{\pi}{2} - 0.16$ and $\Delta_0 = \Delta_j$, yielding $\Delta_j \le \frac{3\pi}{4} + 0.08$. Hence $\sin\Delta_j \ge \sin(\frac{3\pi}{4} + 0.08) > 0.648$, while $\tilde{\lambda}_0 + \tilde{\lambda}_{3-j} \le 2/0.968$, so $\lambda_{1,2} > \frac{0.648}{0.648 + 2/0.968} > 0.238 > 0.158$.
+  \item Upper bound: from~\eqref{eq:balance}, $\lambda_i r_i = \|\sum_{j \neq i} \lambda_j r_j e_j\|_2 \le 1 - \lambda_i$, so $\lambda_i \le (1 + r_i)^{-1} \le (1 + 0.968)^{-1} < 0.509$.
+\end{itemize}
+Thus $\lambda = (\lambda_0, \lambda_1, \lambda_2)$ lies in the compact convex polytope $\{\lambda \in [0.158, 0.509]^3 : \lambda_0 + \lambda_1 + \lambda_2 = 1\}$. Because the Shannon entropy $H(\lambda) = -\sum_{i=0}^2 \lambda_i \log\lambda_i$ is concave, its minimum on this polytope is attained at a vertex. The only feasible vertices are permutations of $(0.509, 0.333, 0.158)$ (since $2(0.158) + 0.509 < 1 < 2(0.509) + 0.158$), yielding (Appendix~\ref{app:rationals})
+\[
+H(\lambda) \;\ge\; -(0.509\log 0.509 + 0.333\log 0.333 + 0.158\log 0.158) \;>\; \frac{5007}{5000} \;>\; \frac{622}{625} \;>\; \log(5.41/2).
+\]
+Finally, set $X_i := k\,(c \cdot P_i)$ for $i \in \{0, 1, 2\}$. Because $c \perp \bu$, we have $c \cdot P_i = r_i (c \cdot e_i)$, so~\eqref{eq:balance} implies $\sum_{i=0}^2 \lambda_i X_i = 0$. By the standard Gibbs/log-sum-exp convex duality (equivalently weighted AM--GM applied to $e^{X_i}/\lambda_i$),
+\[
+\sum_{i=0}^2 e^{X_i} \;=\; \sum_{i=0}^2 \lambda_i \frac{e^{X_i}}{\lambda_i} \;\ge\; \prod_{i=0}^2 \left(\frac{e^{X_i}}{\lambda_i}\right)^{\lambda_i} \;=\; e^{H(\lambda)}.
+\]
+Summing the six interactions between $A_\pm$ and $P_0, P_1, P_2$ therefore gives
+\[
+\sum_{i=0}^2 \bigl(f_k(c \cdot P_i + \alpha z_i) + f_k(c \cdot P_i - \alpha z_i)\bigr)
+\;\ge\; 2\sum_{i=0}^2 e^{X_i} \;\ge\; 2 e^{H(\lambda)} \;>\; 5.41,
+\]
+contradicting~\eqref{eq:comp}. Hence $\sin d < 0.20$.
+\end{proof}
+
+Crucially, the geometric construction of feasible balancing weights~\eqref{eq:balance} enforces $\sum \lambda_i X_i = 0$ \emph{before} evaluating the exponentials at the actual value of $k$, preventing any $k$-dependent exponential degradation along the Tammes valley.
+
+% ==============================================================================
+\section{Two-Pair Coordinates, Sign-Locking, and Tilt Dominance}
+\label{sec:symmetrization}
+
+We now write the two base pairs in exact midpoint-axis form:
+\[
+A_\pm = c \pm \alpha \bu, \qquad B_\pm = b \pm \beta \bv,
+\]
+where $|c| = t$, $|b| = D$, $\alpha = \sqrt{1 - t^2}$, $\beta = \sqrt{1 - D^2}$, $\bu \perp c$, $\bv \perp b$, $|\bu| = |\bv| = 1$, and by minimality of $t$ we have $0 < t \le D$ and $t < 0.16$. Set $\rho := \bu \cdot \bv$ and $\sigma := \sqrt{1 - \rho^2}$.
+
+\subsection{Coarse Geometric Bounds and Exact Two-Pair Coordinates}
+
+Before defining the normal frame $(\bw, E_c, E_b)$, we verify from~\eqref{eq:post-boot}--\eqref{eq:d-phi-bounds} and Proposition~\ref{prop:entropy} ($\sin d < 0.20$, hence $|\sin d| < 0.20$ since $d \ge -0.16$) that $\bu$ and $\bv$ are uniformly non-parallel and that $N$ is uniformly bounded away from $\operatorname{span}(\bu, \bv)$:
+\begin{itemize}
+  \item The horizontal half-difference $\frac{1}{2}(r_1 e_1 - r_2 e_2)$ of $B_\pm$ has length $\frac{1}{2}\sqrt{r_1^2 + r_2^2 + 2 r_1 r_2 \cos(2d)} \ge r_{\min}\cos d > 0.968\sqrt{0.96} > 0.948$, whereas their horizontal midpoint $\frac{1}{2}(r_1 e_1 + r_2 e_2)$ has squared length $\frac{1}{4}(r_1^2 + r_2^2 - 2 r_1 r_2 \cos(2d)) \le \sin^2 d + \frac{1}{4}(1 - r_{\min})^2 \le 0.20^2 + 0.016^2$. Together with $|z_1 + z_2|/2 < 0.249$, this gives
+  \begin{equation}
+  \label{eq:coarse-D-rho}
+  D \;<\; \sqrt{0.20^2 + 0.016^2 + 0.249^2} \;<\; 0.321, \qquad
+  |\rho| \;=\; \frac{|z_1 - z_2|/2}{\beta} \;\le\; \frac{0.249}{0.948} \;<\; 0.27.
+  \end{equation}
+  Consequently $\sigma = \sqrt{1 - \rho^2} > 0.9628 > 0$, $\alpha\sigma > 0.950$, and $\beta\sigma > \sqrt{1 - 0.321^2}\sqrt{1 - 0.27^2} > 0.9119 > 0.911$.
+  \item Because $\sigma > 0$, $\bu \times \bv \neq 0$, and its unit direction lies in $\bu^\perp$ orthogonal to the horizontal projection $r_1 e_1 - r_2 e_2$ of $2\beta\bv$. Let $\bw \in \Sp \cap \bu^\perp$ be the unique unit normal to $\operatorname{span}(\bu, \bv)$ with positive first coordinate in the equatorial frame~\eqref{eq:valley-coords} of $\bu^\perp$:
+  \[
+  \bw \;=\; \frac{\bigl((r_1 + r_2)\cos d,\; -(r_1 - r_2)\sin d\bigr)}{\|r_1 e_1 - r_2 e_2\|_2}.
+  \]
+  The exact normal component $B := b \cdot \bw$ satisfies
+  \[
+  |B| \;=\; \frac{r_1 r_2 |\sin d|\cos d}{\|(r_1 e_1 - r_2 e_2)/2\|_2} \;\le\; \sqrt{r_1 r_2}\,|\sin d| \;<\; 0.20.
+  \]
+  Moreover, $\bw$ deviates from $(1, 0)$ in~\eqref{eq:valley-coords} by an angle $\psi$ satisfying $|\tan\psi| = \frac{|r_1 - r_2|}{r_1 + r_2}|\tan d| \le \frac{1 - r_{\min}}{1 + r_{\min}}\tan(\arcsin 0.20)$, so $|\psi| < 0.004$. Since $|\phi| \le \arcsin(0.20) + 0.16$, we obtain
+  \begin{equation}
+  \label{eq:coarse-NW}
+  -N \cdot \bw \;\ge\; 0.968\cos(\arcsin(0.20) + 0.16 + 0.004) \;>\; 0.904 \;>\; 0.90,
+  \end{equation}
+  so $N \cdot \bw \neq 0$, and the lateral component of $N$ orthogonal to $\bw$ has length $\sqrt{1 - (N \cdot \bw)^2} < \sqrt{1 - 0.90^2} < 0.44$.
+\end{itemize}
+
+With $\sigma > 0$ and $N \cdot \bw < -0.90$ established, define the unit vectors
+\[
+E_c \;:=\; \frac{\bv - \rho \bu}{\sigma} \;\perp\; \bu, \bw, \qquad
+E_b \;:=\; \frac{\bu - \rho \bv}{\sigma} \;\perp\; \bv, \bw,
+\]
+which satisfy $E_c \cdot E_b = -\rho$, $\bu \cdot E_b = \sigma$, and $\bv \cdot E_c = \sigma$. Because $c \perp \bu$ and $b \perp \bv$, we have the exact coordinate decomposition (Figure~\ref{fig:sym}(a)):
+\begin{equation}
+\label{eq:cb-decomp}
+c \;=\; C \bw + X E_c, \qquad b \;=\; B \bw + Y E_b,
+\end{equation}
+with $t^2 = C^2 + X^2$, $D^2 = B^2 + Y^2$, and midpoint inner product
+\begin{equation}
+\label{eq:m-def}
+m \;:=\; c \cdot b \;=\; C B - \rho X Y.
+\end{equation}
+Direct expansion of the four cross dot products between $A_\pm$ and $B_\pm$ yields the exact identity
+\begin{equation}
+\label{eq:cross-dots}
+g_{\epsilon\eta} \;:=\; A_\epsilon \cdot B_\eta \;=\; m + \epsilon\,\alpha\sigma Y + \eta\,\beta\sigma X + \epsilon\eta\,\alpha\beta\rho \qquad (\epsilon, \eta \in \{\pm 1\}).
+\end{equation}
+Let $\Ecross := \sum_{\epsilon, \eta \in \{\pm 1\}} f_k(g_{\epsilon\eta})$ and $\Eapex := \sum_{\epsilon \in \{\pm 1\}} \bigl(f_k(N \cdot A_\epsilon) + f_k(N \cdot B_\epsilon)\bigr)$. Two hyperbolic-cosine lower bounds on $\Ecross$ follow directly from~\eqref{eq:cross-dots} by averaging over $\epsilon \in \{\pm 1\}$ via Jensen's inequality (canceling $\epsilon\,\alpha\sigma Y$ and $\epsilon\eta\,\alpha\beta\rho$):
+\begin{enumerate}
+  \item Applying $-\log(1 - g) \ge -\log(1 - m) + \frac{g - m}{1 - m}$ at $m$ gives
+  \begin{equation}
+  \label{eq:cosh-tangent}
+  \Ecross \;\ge\; 4(1 - m)^{-k}\cosh\!\left(\frac{k\beta\sigma X}{1 - m}\right).
+  \end{equation}
+  \item Applying $(1 - g)^{-k} \ge e^{kg}$ directly to each term gives
+  \begin{equation}
+  \label{eq:cosh-exp}
+  \Ecross \;\ge\; 4 e^{km}\cosh(k\beta\sigma X).
+  \end{equation}
+\end{enumerate}
+Symmetrically, averaging over $\eta \in \{\pm 1\}$ yields both~\eqref{eq:cosh-tangent} and~\eqref{eq:cosh-exp} with $\alpha\sigma Y$ in place of $\beta\sigma X$.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig2_two_pair_symmetrization.pdf}
+\caption{(a) Exact two-pair coordinate decomposition on $\Sp$: the apex $N$ lies near $-\bw$, while the two nearly antipodal base pairs $A_\pm = c \pm \alpha \bu$ and $B_\pm = b \pm \beta \bv$ have midpoints $c = C\bw + XE_c$ and $b = B\bw + YE_b$ with $C, B > 0$. (b) Quantitative tilt dominance on $x = k\tau = k\max(|X|, |Y|) \in [0, 1)$ for all $s \ge 40$: the cross-energy imbalance penalty $\log\cosh(0.97x/1.00025) \ge 0.405x^2$ uniformly exceeds the worst-case geometric tilt loss $< 0.37x^2$ by at least $0.035x^2$. Inset: strict logarithmic symmetrization $G_k(t, D) - M_k(\sqrt{tD}) \ge 0$ for $k = 20, 40, 100$.}
+\label{fig:sym}
+\end{figure}
+
+\subsection{Sign-Locking, Off-Normal Control (\texorpdfstring{$k\tau < 1$}{k tau < 1}), and \texorpdfstring{$kt > 0.60$}{kt > 0.60}}
+
+\begin{lemma}[Sign-Locking of Base Midpoints]
+\label{lem:sign-lock}
+Every competitor $P$ satisfying~\eqref{eq:comp} obeys $C > 0$ and $B > 0$.
+\end{lemma}
+\begin{proof}
+Suppose $C \le 0$, and put $a := k|C| \ge 0$, $x := k|X| \ge 0$. From~\eqref{eq:coarse-D-rho}, $|B|, |Y| < 0.321$ and $|\rho| < 0.27$, so $km = kCB - k\rho XY \ge -0.321 a - 0.27(0.321)x$. Meanwhile,~\eqref{eq:coarse-NW} gives $k(N \cdot c) = k C(N \cdot \bw) + k X(N \cdot E_c) \ge 0.90 a - 0.44 x$, so the two apex interactions with $A_\pm$ contribute at least $2 e^{0.90 a - 0.44 x}$. Combining this with~\eqref{eq:cosh-exp} (using $\beta\sigma > 0.911$) and weighted AM--GM on $4 + 2 = 6$ terms yields
+\begin{align*}
+F_k(P) &\;\ge\; 4 e^{-0.321 a - 0.27(0.321)x}\cosh(0.911 x) + 2 e^{0.90 a - 0.44 x}\\
+       &\;\ge\; 6\exp\!\left(\frac{0.258\,a + 2\log\cosh(0.911 x) - 0.62 x}{3}\right),
+\end{align*}
+where $2 \cdot 0.27 \cdot 0.321 + 0.44 = 0.61334 < 0.62$. The convex function $x \mapsto 2\log\cosh(0.911 x) - 0.62 x$ attains its unique minimum at $x_* = \operatorname{artanh}(0.62/1.822)/0.911$, where its value exceeds $-119/1000 > -0.12$ (Appendix~\ref{app:rationals}). Thus $F_k(P) \ge 6 e^{-0.04} > 1441/250 > 5.41$, contradicting~\eqref{eq:comp}. The proof of $B > 0$ is identical via the $Y$-branch of~\eqref{eq:cosh-exp} and $\alpha\sigma > 0.911$.
+\end{proof}
+
+Before proving tilt dominance, we establish the two scale-sensitive bounds $k\tau < 1$ and $kt > 0.60$, where $\tau := \max(|X|, |Y|)$ measures the off-normal tilt of the base midpoints. These two bounds eliminate the intermediate-scale loophole between fixed spherical localization and infinitesimal curvature: $k\tau < 1$ keeps the hyperbolic-cosine argument in a uniformly quadratic regime, while $kt > 0.60$ controls the aspect ratio $D/t = O(k)$ that governs the geometric tilt loss.
+
+\begin{lemma}[Off-Normal Control and Lower Midpoint Bound]
+\label{lem:kw-kt}
+Define $\tau := \max(|X|, |Y|)$. For every competitor $P$ satisfying~\eqref{eq:comp}:
+\begin{enumerate}
+  \item $k\tau < 1$, $\tau < 0.05$, $|\rho| < 0.10$, $D < 0.207$, $\alpha\sigma, \beta\sigma > 0.97$, and $m \ge -2.5 \times 10^{-4}$.
+  \item $kt > 0.60$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+Averaging~\eqref{eq:cross-dots} over pairs of opposite signs and using~\eqref{eq:dot-085} gives $\max(|\beta\sigma X|, |\alpha\sigma Y|, |\alpha\beta\rho|) < 0.085 - m$. Since $C, B > 0$ by Lemma~\ref{lem:sign-lock}, we have $m = CB - \rho XY \ge -0.27 \tau^2$. With $\tau \le D < 0.321$ and $\alpha\sigma, \beta\sigma > 0.911$, this gives $0.911 \tau < 0.085 + 0.27(0.321)\tau$, hence $\tau < 0.1032 < 0.104$. Substituting back into $|\alpha\beta\rho| < 0.085 + 0.27(0.104)^2 < 0.08793$ with $\alpha\beta > \sqrt{1 - 0.16^2}\sqrt{1 - 0.321^2} > 0.934$ yields $|\rho| < 0.095 < 0.10$.
+
+Now let $x := k\tau$. By~\eqref{eq:cosh-exp} applied to whichever of $X, Y$ attains $\tau$, using $km \ge -0.27 \tau \cdot x \ge -0.029 x$,
+\[
+\Ecross \;\ge\; 4 e^{-0.029 x}\cosh(0.911 x).
+\]
+For $x \ge 1$, the derivative of $\log(e^{-0.029x}\cosh(0.911x))$ is $0.911\tanh(0.911 x) - 0.029 > 0.62 > 0$, so the right-hand side is strictly increasing on $[1, \infty)$ and is at least $4 e^{-0.029}\cosh(0.911) > 1403/250 > 5.41$ (Appendix~\ref{app:rationals}), contradicting~\eqref{eq:comp}. Therefore $k\tau < 1$. Because $k \ge 20$, it follows immediately that $\tau < 1/k \le 0.05$, $D = \sqrt{B^2 + Y^2} < \sqrt{0.20^2 + 0.05^2} < 0.207$, $\alpha\sigma > \sqrt{1 - 0.16^2}\sqrt{1 - 0.10^2} > 0.982 > 0.97$, $\beta\sigma > \sqrt{1 - 0.207^2}\sqrt{1 - 0.10^2} > 0.973 > 0.97$, and $m \ge -0.10 \tau^2 \ge -2.5 \times 10^{-4}$.
+
+To prove $kt > 0.60$, note first that $z \mapsto (\log\cosh z)/z^2$ is strictly decreasing on $(0, \infty)$ (its derivative has numerator $z\tanh z - 2\log\cosh z$, which vanishes at $0$ and has derivative $z\operatorname{sech}^2 z - \tanh z < 0$ for $z > 0$), so for all $x \in [0, 1]$ we have $\log\cosh(0.97 x) \ge x^2\log\cosh(0.97) \ge 0.405 x^2$. Since $km = kCB - k\rho XY \ge kCB - \frac{0.10}{k}x^2 \ge kCB - 0.005 x^2$,~\eqref{eq:cosh-exp} yields $\Ecross \ge 4\exp(kCB + 0.40 x^2)$. Using $t - C \le |X| \le \tau$ and $D - B \le |Y| \le \tau$, we have $kCB \ge ktD - (t + D)x$ (trivially if $t < \tau$ or $D < \tau$, since the right-hand side is then $\le 0 < kCB$, and by multiplying $C \ge t - \tau \ge 0$ and $B \ge D - \tau \ge 0$ otherwise), and completing the square in $x$ gives
+\begin{equation}
+\label{eq:Ecross-rough}
+\Ecross \;\ge\; 4\exp\!\left(ktD - \frac{(D + t)^2}{1.60}\right) \;\ge\; 4\left(1 + ktD - \frac{(D + t)^2}{1.60}\right).
+\end{equation}
+Suppose for contradiction that $a := kt \le 0.60$. Then $t \le 0.60/20 = 0.03$ and $t \le D < 0.207$. Since $D \mapsto D + 2t + t^2/D$ is increasing for $D \ge t$, we have $(D + t)^2 / D \le 0.207 + 0.06 + 0.03^2/0.207 < 0.288$, so $(D + t)^2 / 1.60 < 0.18 D$. Combining~\eqref{eq:Ecross-rough} with the apex lower bound $\Eapex \ge 2 e^{-kt} + 2 e^{-kD}$ (by Jensen and $N \cdot c \ge -t$, $N \cdot b \ge -D$) and discarding the positive diagonal terms yields
+\[
+F_k(P) \;\ge\; 4 + 2 e^{-a} + 4(a - 0.18)D + 2 e^{-kD}.
+\]
+On $a \in (0, 0.60]$, the partial derivative with respect to $a$ is $-2 e^{-a} + 4D \le -2 e^{-0.60} + 4(0.207) < -0.269 < 0$, so the right-hand side is minimized at $a = 0.60$:
+\[
+F_k(P) \;\ge\; 4 + 2 e^{-0.60} + 1.68 D + 2 e^{-kD}
+\;\ge\; 4 + 2 e^{-0.60} + \frac{1.68}{k}\left(1 + \log\frac{k}{0.84}\right) \;=\; \Uzero(k),
+\]
+minimizing over $D > 0$. By Proposition~\ref{prop:envelopes}, $\Uzero(k) > U(k)$, contradicting~\eqref{eq:comp}. Hence $kt > 0.60$.
+\end{proof}
+
+\subsection{The Principal Inequality: Quantitative Tilt Dominance}
+
+We first isolate the structural two-pair comparison independent of the specific five-point numerical constants, then instantiate it for $k \ge 20$.
+
+\begin{lemma}[Structural Two-Pair Tilt-Dominance Criterion]
+\label{lem:tilt-general}
+Let $A_\pm = c \pm \alpha \bu$ and $B_\pm = b \pm \beta \bv$ be two pairwise disjoint pairs on $\Sp$ (so $g_{\epsilon\eta} = A_\epsilon \cdot B_\eta < 1$ for all $\epsilon, \eta \in \{\pm 1\}$) with $|c| = t > 0$, $|b| = D > 0$, $tD < 1$, $\bu \cdot \bv = \rho$, $\sigma = \sqrt{1 - \rho^2} > 0$, and normal-frame decomposition~\eqref{eq:cb-decomp}. Suppose that for some $k > 0$ and constants $\rho_0, m_0 \ge 0$ and $L, a_0 > 0$:
+\[
+C, B > 0, \qquad |\rho| \le \rho_0, \qquad k\tau \le L, \qquad m \ge -m_0, \qquad \min(\alpha\sigma, \beta\sigma) \ge a_0,
+\]
+where $\tau = \max(|X|, |Y|)$. Then
+\begin{equation}
+\label{eq:tilt-structural}
+\log\frac{\Ecross}{4(1 - tD)^{-k}}
+\;\ge\;
+\left[\frac{\log\cosh\!\left(\frac{a_0 L}{1 + m_0}\right)}{L^2} - \frac{D/t + t/D + \rho_0}{k(1 - tD)}\right] k^2 \tau^2.
+\end{equation}
+\end{lemma}
+\begin{proof}
+Because $C, B > 0$ and $t^2 = C^2 + X^2$, $D^2 = B^2 + Y^2$, we have $t - C = \frac{X^2}{t + C} \le \frac{X^2}{t}$ and $D - B = \frac{Y^2}{D + B} \le \frac{Y^2}{D}$, whence
+\[
+tD - m \;=\; t(D - B) + B(t - C) + \rho XY \;\le\; \frac{t}{D}Y^2 + \frac{D}{t}X^2 + \rho_0 |XY|
+\;\le\; \left(\frac{D}{t} + \frac{t}{D} + \rho_0\right)\tau^2.
+\]
+Using $\log\frac{1 - m}{1 - tD} = \log\!\left(1 + \frac{tD - m}{1 - tD}\right) \le \frac{tD - m}{1 - tD}$, the logarithmic loss from replacing the exact mean cross dot product $m$ by $tD$ obeys
+\[
+k\log\frac{1 - m}{1 - tD} \;\le\; \frac{D/t + t/D + \rho_0}{k(1 - tD)}\,k^2 \tau^2.
+\]
+On the other hand, since $1 - m \le 1 + m_0$, $\min(\alpha\sigma, \beta\sigma) \ge a_0$, and $k\tau \in [0, L]$, applying~\eqref{eq:cosh-tangent} to whichever of $X, Y$ attains $\tau$ and using the strict decrease of $z \mapsto (\log\cosh z)/z^2$ on $(0, \infty)$ gives
+\[
+\log\frac{\Ecross}{4(1 - m)^{-k}} \;\ge\; \log\cosh\!\left(\frac{a_0 k\tau}{1 + m_0}\right)
+\;\ge\; \frac{\log\cosh\!\left(\frac{a_0 L}{1 + m_0}\right)}{L^2}\,k^2 \tau^2.
+\]
+Subtracting the loss bound from the gain bound proves~\eqref{eq:tilt-structural}.
+\end{proof}
+
+\begin{theorem}[Quantitative Tilt Dominance for $s \ge 40$]
+\label{thm:tilt}
+Every competitor $P$ satisfying~\eqref{eq:comp} obeys
+\begin{equation}
+\label{eq:tilt-dom}
+\Ecross \;\ge\; 4(1 - tD)^{-k}\exp(0.035\,k^2 \tau^2),
+\end{equation}
+and in particular $\Ecross \ge 4(1 - tD)^{-k}$, with strict inequality whenever $X \neq 0$, $Y \neq 0$, or $\rho \neq 0$.
+\end{theorem}
+\begin{proof}
+By Lemmas~\ref{lem:sign-lock} and~\ref{lem:kw-kt}, the hypotheses of Lemma~\ref{lem:tilt-general} hold with $L = 1$, $a_0 = 0.97$, $m_0 = 2.5 \times 10^{-4}$, and $\rho_0 = 0.10$. Moreover, $1 \le D/t < 0.207k / 0.60 = 0.345 k$, $r \mapsto r + 1/r$ is increasing on $[1, \infty)$, and $1 - tD > 1 - 0.16(0.207) = 0.96688$, so uniformly for every $k \ge 20$ (Appendix~\ref{app:rationals}):
+\begin{equation}
+\label{eq:loss-coeff}
+\frac{D/t + t/D + 0.10}{k(1 - tD)}
+\;\le\; \frac{0.345 + \frac{1}{0.345 \cdot 20^2} + \frac{0.10}{20}}{1 - 0.16(0.207)} \;<\; \frac{231}{625} \;<\; 0.37,
+\end{equation}
+while the gain coefficient obeys
+\begin{equation}
+\label{eq:gain-coeff}
+\log\cosh\!\left(\frac{0.97}{1.00025}\right) \;>\; \frac{4109}{10000} \;>\; 0.405.
+\end{equation}
+Substituting~\eqref{eq:loss-coeff}--\eqref{eq:gain-coeff} into~\eqref{eq:tilt-structural} yields $\log\frac{\Ecross}{4(1 - tD)^{-k}} \ge (0.405 - 0.37)k^2 \tau^2 = 0.035\,k^2 \tau^2$, proving~\eqref{eq:tilt-dom} (Figure~\ref{fig:sym}(b)).
+
+If $X \neq 0$ or $Y \neq 0$, then $\tau > 0$ and~\eqref{eq:tilt-dom} is strict. If $X = Y = 0$ and $\rho \neq 0$, then $C = t$, $B = D$, $m = tD$, and~\eqref{eq:cross-dots} reduces to $g_{\epsilon\eta} = tD + \epsilon\eta\,\alpha\beta\rho$ with $\alpha\beta\rho \neq 0$; strict convexity of $g \mapsto (1 - g)^{-k}$ then gives $\Ecross = 2(1 - tD - \alpha\beta\rho)^{-k} + 2(1 - tD + \alpha\beta\rho)^{-k} > 4(1 - tD)^{-k}$.
+\end{proof}
+
+% ==============================================================================
+\section{Logarithmic Symmetrization and \texorpdfstring{$O(3) \times S_5$}{O(3) x S5} Uniqueness}
+\label{sec:logsym}
+
+We now assemble Theorem~\ref{thm:halfline}. By exact evaluation of the two diagonal edges $A_+ \cdot A_- = 2t^2 - 1$ and $B_+ \cdot B_- = 2D^2 - 1$, Jensen's inequality on the apex interactions $\Eapex \ge 2(1 - N \cdot c)^{-k} + 2(1 - N \cdot b)^{-k} \ge 2(1 + t)^{-k} + 2(1 + D)^{-k}$, and Theorem~\ref{thm:tilt}, every competitor $P$ satisfying~\eqref{eq:comp} obeys
+\begin{equation}
+\label{eq:G-bound}
+\begin{aligned}
+F_k(P) \;\ge\; G_k(t, D) \;:=\; &4(1 - tD)^{-k} + \bigl(2(1 - t^2)\bigr)^{-k} + \bigl(2(1 - D^2)\bigr)^{-k}\\
+                                &+ 2(1 + t)^{-k} + 2(1 + D)^{-k},
+\end{aligned}
+\end{equation}
+where $G_k(t, D)$ is precisely the normalized Riesz energy of the $K_4$-symmetric pyramid with orthogonal base pairs at depths $t$ and $D$.
+
+\begin{lemma}[Threshold Upgrade to $kt > 1$]
+\label{lem:kt-gt-1}
+Every competitor $P$ satisfying~\eqref{eq:comp} obeys $1 < kt \le kD$.
+\end{lemma}
+\begin{proof}
+By Lemma~\ref{lem:kw-kt}, $kt > 0.60$. Suppose for contradiction that $a := kt \in (0.60, 1]$. Discarding the positive diagonal terms in~\eqref{eq:G-bound} and using $(1 - tD)^{-k} \ge 1 + ktD = 1 + aD$ and $(1 + D)^{-k} \ge e^{-kD}$ gives
+\[
+F_k(P) \;\ge\; 4 + 4aD + 2(1 + a/k)^{-k} + 2 e^{-kD}
+\;\ge\; 4 + 2(1 + a/k)^{-k} + \frac{4a}{k}\left(1 + \log\frac{k}{2a}\right) \;=:\; J_k(a),
+\]
+minimizing over $D > 0$. For $a \in [0.60, 1]$ and $k \ge 20$, $k \mapsto (1 + 1/k)^{-k-1}$ is strictly increasing (since $\frac{d}{dk}[-(k+1)\log(1 + 1/k)] = \frac{1}{k} - \log(1 + 1/k) > 0$), while $k \mapsto \frac{1}{k}\log(k/1.2)$ is strictly decreasing on $[20, \infty)$ (since $20 > 1.2 e$). Hence (Appendix~\ref{app:rationals})
+\[
+J_k'(a) \;=\; -2(1 + a/k)^{-k-1} + \frac{4}{k}\log\frac{k}{2a}
+\;\le\; -2(1 + 1/20)^{-21} + \frac{4}{20}\log\frac{20}{1.2}
+\;<\; -\frac{717}{1000} + \frac{563}{1000} \;<\; 0.
+\]
+Thus $J_k$ is strictly decreasing on $[0.60, 1]$, so $F_k(P) \ge J_k(1) = \Uone(k) > U(k)$ by Proposition~\ref{prop:envelopes}, contradicting~\eqref{eq:comp}. Therefore $kt > 1$, and $t \le D$ implies $kD > 1$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:halfline}]
+Fix $s \ge 40$ ($k = s/2 \ge 20$) and five pairwise distinct points $P$ on $\Sp$. If $F_k(P) > U(k)$, then~\eqref{eq:halfline-opt} holds strictly. Assume therefore that $F_k(P) \le U(k)$, so~\eqref{eq:G-bound} and Lemma~\ref{lem:kt-gt-1} apply. Set $r := \sqrt{tD} \in (0, 1)$, so $\log r = \frac{1}{2}(\log t + \log D)$. The cross term $4(1 - tD)^{-k} = 4(1 - r^2)^{-k}$ is invariant under $(t, D) \mapsto (r, r)$. For the remaining terms, consider the logarithmic reparameterizations
+\[
+A(y) := (1 + e^y)^{-k}, \qquad Q(y) := (1 - e^{2y})^{-k}.
+\]
+Differentiating twice gives
+\begin{align*}
+A''(y) &\;=\; k e^y (k e^y - 1)(1 + e^y)^{-k-2} \;>\; 0 \qquad (\text{whenever } k e^y > 1),\\
+Q''(y) &\;=\; 4 k e^{2y}(1 + k e^{2y})(1 - e^{2y})^{-k-2} \;>\; 0 \qquad (\forall y < 0).
+\end{align*}
+By Lemma~\ref{lem:kt-gt-1}, $k e^y > 1$ holds throughout the closed interval $[\log t, \log D] \subset (-\infty, 0)$. Strict convexity of $A$ and $Q$ therefore yields
+\[
+G_k(t, D) \;\ge\; 4(1 - r^2)^{-k} + 2\bigl(2(1 - r^2)\bigr)^{-k} + 4(1 + r)^{-k} \;=\; M_k(r) \;\ge\; M_k(q^*(k)) \;=\; U(k),
+\]
+with strict inequality unless $t = D = r = q^*(k)$ (by Lemma~\ref{lem:qstar-unique}). Dividing by $2^k > 0$ proves~\eqref{eq:halfline-opt}.
+
+For equality characterization, if $P$ is congruent to $\FP(q^*(k))$ modulo $O(3) \times S_5$, then $E_s(P) = E_s(\FP(q^*(k)))$ by orthogonal and permutation invariance. Conversely, suppose $E_s(P) = E_s(\FP(q^*(k)))$, so $F_k(P) = U(k)$ and every inequality in the chain above must be an equality:
+\begin{enumerate}
+  \item Strict logarithmic convexity of $A$ and $Q$ and unique minimization of $M_k$ force $t = D = q^*(k)$.
+  \item Strictness in Theorem~\ref{thm:tilt} forces $X = Y = 0$ and $\rho = \bu \cdot \bv = 0$.
+  \item Together with $C, B > 0$ (Lemma~\ref{lem:sign-lock}) and $t^2 = C^2 + X^2$, $D^2 = B^2 + Y^2$, this gives $C = t$, $B = D$, hence $c = t \bw$ and $b = D \bw$.
+  \item Strict convexity of $g \mapsto (1 - g)^{-k}$ in $\Eapex = 2(1 + t)^{-k} + 2(1 + D)^{-k}$ forces $N \cdot \bu = 0$, $N \cdot \bv = 0$, and $N \cdot c = -t$. Since $c = t\bw$ with $t > 0$, this forces $N \cdot \bw = -1$, hence $N = -\bw$.
+\end{enumerate}
+Therefore $(\bu, \bv, -\bw)$ is an orthonormal basis of $\R^3$ and the orthogonal map $R(v) := (v \cdot \bu,\, v \cdot \bv,\, v \cdot (-\bw)) \in O(3)$ maps $(N, A_+, A_-, B_+, B_-)$ identically onto the canonical square pyramid~\eqref{eq:fp-coords} at height $q = q^*(k)$.
+\end{proof}
+
+\begin{remark}[Choice of the Threshold $s = 40$]
+\label{rem:threshold}
+The proof of Theorem~\ref{thm:halfline} avoids seven-dimensional Hessian analysis altogether; $s = 40$ ($k = 20$) is a clean analytic threshold at which all inequalities of Sections~\ref{sec:scalar}--\ref{sec:logsym} close simultaneously with explicit, strictly positive margins (several of which are tight, such as $5.41/(20e) \approx 0.0995 < 0.10$ in~\eqref{eq:pos-010}, $H(\lambda) > 1.0014 > \log(5.41/2) \approx 0.9951$ in Proposition~\ref{prop:entropy}, Row~1 of Table~\ref{tab:boot}, and $\Uone(20) - M_{20}(17/200) \approx 0.0076$; see Appendix~\ref{app:rationals}).
+\end{remark}
+
+% ==============================================================================
+\section{Continuous-Exponent Bridge on \texorpdfstring{$[15 + 25/512, 40]$}{[15 + 25/512, 40]}}
+\label{sec:joint8d}
+
+To bridge Schwartz's upper cutoff $s = 15 + 25/512$ continuously to Theorem~\ref{thm:halfline}'s threshold $s = 40$, we use an adaptive joint eight-dimensional $(x_0, \dots, x_6, s)$ interval branch-and-bound method in closest-pair stereographic coordinates.
+
+\subsection{Stereographic Canonicalization, Jensen Cutoff, and Pruning Soundness}
+
+Stereographic projection from the north pole $p_N = (0, 0, 1)$,
+\[
+\pi(x, y) \;=\; \left(\frac{2x}{w},\; \frac{2y}{w},\; \frac{w - 2}{w}\right), \qquad w = 1 + x^2 + y^2,
+\]
+maps pairwise squared chordal distances $\ell_{ij}^2 := \|p_i - p_j\|_2^2$ on $\Sp$ to rational functions $\ell_{N,i}^2 = 4/w_i$ and $\ell_{i,j}^2 = 4\delta_{ij}/(w_i w_j)$, where $\delta_{ij} = (x_i - x_j)^2 + (y_i - y_j)^2$. Fixing $p_4 = p_N$ and placing $p_0 = \pi(x_0, 0)$ in the half-plane $x_0 > 0, y_0 = 0$ parameterizes non-colliding configurations modulo $SO(3)$ by $v = (x_0, x_1, y_1, x_2, y_2, x_3, y_3) \in \R^7$, with normalized energy
+\begin{equation}
+\label{eq:FkStereo7}
+F_k(v) \;=\; \sum_{i=0}^3 \left(\frac{w_i}{2}\right)^k + \sum_{0 \le i < j \le 3} \left(\frac{w_i w_j}{2\delta_{ij}}\right)^k \qquad (y_0 = 0).
+\end{equation}
+Placing a \emph{closest pair} of $P$ at $(p_4, p_0)$ removes the stereographic singularity at $p_N$: every five-point configuration on $\Sp$ has a pair with $\ell_{ij}^2 \le 2$ (otherwise $p_i \cdot p_j < 0$ for all $i < j$; in particular $p_i \neq -p_4$, so projecting $p_0, \dots, p_3$ onto $p_4^\perp \cong \R^2$ yields four nonzero planar vectors with strictly negative pairwise dot products, impossible in $\R^2$). Hence $4/w_0 = \ell_{4,0}^2 \le 2$, giving $x_0 \ge 1$. Moreover, $\sum_{0 \le i < j < 5} \ell_{ij}^2 = 25 - \|\sum_i p_i\|_2^2 \le 25$.
+
+For any closed exponent interval $[k_{\mathrm{lo}}, k_{\mathrm{hi}}] \subset [7 + 537/1024, \infty)$ and any upper bound $U_{\max} \ge \sup_{k \in [k_{\mathrm{lo}}, k_{\mathrm{hi}}]} U(k)$, convexity of $t \mapsto (2/t)^k$ gives, for any five-point configuration with minimum squared chordal distance $d = \min_{i<j} \ell_{ij}^2 \le 2$,
+\[
+F_k(P) \;\ge\; \left(\frac{2}{d}\right)^k + 9\left(\frac{18}{25 - d}\right)^k \;\ge\; \left(\frac{2}{d}\right)^{k_{\mathrm{lo}}} + 9\left(\frac{18}{25 - d}\right)^{k_{\mathrm{hi}}} \;=:\; \phi(d),
+\]
+because $2/d \ge 1$ and $18/(25 - d) \le 18/23 < 1$. Whenever $d \in (0, 2)$ and $b := 18/(25 - d) < 1$ satisfy $1 + k_{\mathrm{lo}}\log b < 0$, the function $a \mapsto a b^a$ is strictly decreasing on $[k_{\mathrm{lo}}, k_{\mathrm{hi}}]$, so $k_{\mathrm{hi}} b^{k_{\mathrm{hi}}} \le k_{\mathrm{lo}} b^{k_{\mathrm{lo}}}$. Since $d' \mapsto (1/d')(2/d')^{k_{\mathrm{lo}}}$ is strictly decreasing and $d' \mapsto \frac{9}{25 - d'}(18/(25 - d'))^{k_{\mathrm{lo}}}$ is strictly increasing on $(0, 2)$, the inequality
+\[
+\frac{1}{d}\left(\frac{2}{d}\right)^{k_{\mathrm{lo}}} \;>\; \frac{9}{25 - d}\left(\frac{18}{25 - d}\right)^{k_{\mathrm{lo}}}
+\]
+together with $1 + k_{\mathrm{lo}}\log(18/(25 - d)) < 0$ (both explicitly certified in \code{certify\_jensen\_cutoff}) certifies $\phi'(d') < 0$ for all $d' \in (0, d]$. Whenever $\phi(d_{\min}^2) > U_{\max}$ and $\phi' < 0$ on $(0, d_{\min}^2]$, every competitor $P$ with $F_k(P) \le U(k)$ for some $k \in [k_{\mathrm{lo}}, k_{\mathrm{hi}}]$ obeys $\ell_{ij}^2 \ge d_{\min}^2$ for all pairs $i < j$, whence $x_0 \le r_{\max} := \sqrt{4/d_{\min}^2 - 1}$.
+
+\begin{lemma}[Canonical Closest-Pair Coordinates of the Square Pyramid]
+\label{lem:fpCP}
+For $q \in (0, 1)$, let $a := \sqrt{1 - q^2}$, $b := \sqrt{1 + q^2}$, and define $v_{\mathrm{CP}}(q) \in \R^7$ by
+\begin{equation}
+\label{eq:fpCP-def}
+v_{\mathrm{CP}}(q) \;:=\;
+\left(\frac{b}{a},\; -\frac{a}{b},\; -\frac{2q}{ab},\; \frac{q^2}{ab},\; -\frac{q}{ab},\; -\frac{qa}{b(1+q)},\; \frac{a}{b(1+q)}\right).
+\end{equation}
+Then the lifted five-point configuration $\bigl(\pi(x_0, 0), \pi(x_1, y_1), \pi(x_2, y_2), \pi(x_3, y_3), p_N\bigr)$ of $v_{\mathrm{CP}}(q)$ is congruent modulo $O(3) \times S_5$ to $\FP(q)$ in~\eqref{eq:fp-coords}, its normalized energy satisfies $F_k(v_{\mathrm{CP}}(q)) = M_k(q)$ for every $k > 0$, and at $q = q^*(k)$ the curve $v_{\mathrm{CP}}^*(k) := v_{\mathrm{CP}}(q^*(k))$ satisfies $\nabla_v F_k(v_{\mathrm{CP}}^*(k)) = 0$.
+\end{lemma}
+\begin{proof}
+Label the vertices of $\FP(q)$ so that a base edge $(p_4, p_0)$ is placed first:
+\[
+p_4 = (a, 0, -q),\quad p_0 = (0, a, -q),\quad p_1 = (0, -a, -q),\quad p_2 = (-a, 0, -q),\quad p_3 = (0, 0, 1),
+\]
+and introduce the orthonormal frame
+\[
+e_z := p_4 = (a, 0, -q), \qquad
+e_x := \frac{p_0 - q^2 p_4}{ab} = \frac{(-q^2,\; 1,\; -q a)}{b}, \qquad
+e_y := e_z \times e_x = \frac{(q,\; q,\; a)}{b}.
+\]
+Direct inner-product calculation shows $e_x, e_y, e_z$ are mutually orthogonal unit vectors ($p_4 \cdot p_0 = q^2$ and $\|p_0 - q^2 p_4\|_2^2 = 1 - q^4 = a^2 b^2$). Computing the inverse stereographic projection $\bigl((p_i \cdot e_x)/(1 - p_i \cdot e_z),\; (p_i \cdot e_y)/(1 - p_i \cdot e_z)\bigr)$ for $i = 0, 1, 2, 3$ yields $(b/a, 0)$ for $p_0$, $(-a/b, -2q/(ab))$ for $p_1$, $(q^2/(ab), -q/(ab))$ for $p_2$, and $(-qa/(b(1+q)),\, a/(b(1+q)))$ for $p_3$---precisely~\eqref{eq:fpCP-def}. Since orthogonal transformations preserve pairwise distances, $F_k(v_{\mathrm{CP}}(q)) = F_k(\FP(q)) = M_k(q)$.
+
+To prove stationarity $\nabla_v F_k(v_{\mathrm{CP}}^*(k)) = 0$, observe that by $SO(3)$ invariance and smoothness of the stereographic lift at non-colliding points, vanishing of the spherical gradient of $P \mapsto F_k(P)$ at $\FP(q)$ on $(\Sp)^5$ implies $\nabla_v F_k(v_{\mathrm{CP}}(q)) = 0$ (and conversely, since fixing $p_4 = p_N$ and $p_0$ in $\{x > 0, y = 0\}$ is a local transverse slice to the $SO(3)$ orbit whenever $p_4, p_0$ are neither coincident nor antipodal). At $\FP(q)$, the $D_4$ symmetry group fixes the apex $(0,0,1)$ while acting irreducibly on its tangent plane, forcing the tangential gradient at the apex to vanish. Reflection across the vertical meridian plane through each base vertex restricts that vertex's tangential gradient to its meridional unit vector $e_{\mathrm{mer}}$, and the fourfold rotational symmetry forces all four meridional components to take a common scalar value $\gamma$. Varying the common base depth $q \mapsto \FP(q)$ moves each base vertex along $e_{\mathrm{mer}}$ at speed $(1 - q^2)^{-1/2}$ while fixing the apex, so $M_k'(q) = 4\gamma (1 - q^2)^{-1/2}$. At $q = q^*(k)$, $M_k'(q^*(k)) = 0$ by~\eqref{eq:Mk-deriv}, whence $\gamma = 0$ and the full spherical gradient---hence $\nabla_v F_k(v_{\mathrm{CP}}^*(k))$---vanishes identically. (Both congruence and exact stereographic stationarity are also formalized in Lean~4; see Appendix~\ref{app:lean}.)
+\end{proof}
+
+\begin{proposition}[Symmetry Completeness, Root Box, and Pruning Soundness]
+\label{prop:pruning}
+Consider any compact exponent interval $[k_{\mathrm{lo}}, k_{\mathrm{hi}}] \subset [7 + 537/1024, \infty)$, a certified cutoff $d_{\min}^2 \in (0, 2)$ as above with $r_{\max} = \sqrt{4/d_{\min}^2 - 1}$ and $x_{\max} := (r_{\max}^2 - 1)/(2 r_{\max})$, and a finite family of tiles $\{(T_\nu, I_\nu)\}_{\nu}$ where each $T_\nu \subset \R^7$ is a closed convex box and the intervals $I_\nu = [k_{\nu,\mathrm{lo}}, k_{\nu,\mathrm{hi}}]$ partition $[k_{\mathrm{lo}}, k_{\mathrm{hi}}]$ such that, for every $\nu$ and every $k \in I_\nu$: (i) $v_{\mathrm{CP}}^*(k) \in T_\nu$; (ii) every $v \in T_\nu$ is non-colliding; and (iii) $\nabla_v^2 F_k(v) \succ 0$ on $T_\nu$. Let $\mathcal{D}_{\mathrm{CP}} \subset \R^7$ denote the canonical domain defined by the inequalities
+\begin{equation}
+\label{eq:sym-domain}
+\begin{gathered}
+1 \le x_0 \le r_{\max}, \qquad y_1 \le y_2 \le y_3, \qquad y_1 + y_2 + y_3 \ge 0, \\
+x_i^2 + y_i^2 \le x_0^2 \quad \text{and} \quad 2 x_0 x_i \le x_0^2 - 1 \qquad (1 \le i \le 3), \\
+w_i w_j \le w_0 \delta_{ij} \quad \text{and} \quad d_{\min}^2 w_i w_j \le 4\delta_{ij} \qquad (1 \le i < j \le 3), \\
+\sum_{i=1}^3 \frac{x_i^2 + y_i^2 - 2 x_0 x_i - 1}{w_i} \;\ge\; 0,
+\end{gathered}
+\end{equation}
+and define the initial eight-dimensional root box
+\begin{equation}
+\label{eq:root-box}
+B_{\mathrm{root}} \;:=\; [1, r_{\max}] \times \bigl([-r_{\max}, x_{\max}] \times [-r_{\max}, r_{\max}]\bigr)^3 \times [k_{\mathrm{lo}}, k_{\mathrm{hi}}].
+\end{equation}
+Then:
+\begin{enumerate}
+  \item \emph{(Existence, symmetry completeness, and root-box enclosure.)} For every $k \in [k_{\mathrm{lo}}, k_{\mathrm{hi}}]$, $E_{2k}$ attains a global minimum on $(\Sp)^5$, every global minimizer $P^*$ is congruent modulo $O(3) \times S_5$ to a non-colliding representative $v^* \in \mathcal{D}_{\mathrm{CP}}$ satisfying $\nabla_v F_k(v^*) = 0$ and $F_k(v^*) \le U(k)$, and $\mathcal{D}_{\mathrm{CP}} \times [k_{\mathrm{lo}}, k_{\mathrm{hi}}] \subset B_{\mathrm{root}}$.
+  \item \emph{(Soundness of domain contraction and branch-and-bound elimination rules.)} Let $B \times [k_a, k_b] \subset B_{\mathrm{root}}$ be a closed eight-dimensional box. In-place symmetry contraction (\code{sym\_clip\_c}) maps $B$ to a closed subbox $B' \subset B$ by propagating the ordering $y_1 \le y_2 \le y_3$, the reflection bound $y_3 \ge -(y_1 + y_2)$, and the closest-pair bounds $x_i, y_i \in [-x_{0,\mathrm{hi}}, x_{0,\mathrm{hi}}]$ and $x_i \le (x_{0,\mathrm{hi}}^2 - 1)/(2 x_{0,\mathrm{lo}})$ (outward-rounded in \code{FE\_UPWARD}, at zero tree-depth cost), preserving $B' \cap \mathcal{D}_{\mathrm{CP}} = B \cap \mathcal{D}_{\mathrm{CP}}$. Relabeling $B'$ as $B$ with midpoint $m \in B$, coordinate half-widths $r_i \ge \max_{v \in B} |v_i - m_i|$, and reference depths $q_{\mathrm{ref}} \in (0, 1)$, for each coordinate $i \in \{1, \dots, 7\}$, let $F_k^{(i)}$ denote the sum of the four pairwise terms in~\eqref{eq:FkStereo7} incident to the point carrying coordinate $i$; whenever no edge incident to that point collides on $B$, $F_k^{(i)}$ is smooth on $B \times [k_a, k_b]$ and $\partial_i F_k = \partial_i F_k^{(i)}$ at every non-colliding point of $B$. Suppose $v^* \in B \cap \mathcal{D}_{\mathrm{CP}}$ represents a global minimizer at some $k \in [k_a, k_b]$. Then each of the first seven conditions below rules out the existence of such a representative $(v^*, k)$:
+  \begin{itemize}
+    \item \emph{\code{sym}:} $B \cap \mathcal{D}_{\mathrm{CP}} = \emptyset$ (including an empty contracted subbox $B' = \emptyset$ or a strict violation of any inequality in~\eqref{eq:sym-domain} over $B'$).
+    \item \emph{\code{nat} / \code{dk}:} $F_k(v) > M_k(q_{\mathrm{ref}}) \ge U(k)$ throughout $B \times [k_a, k_b]$, certified either directly or via a mean-value lower bound $\Delta_{q_{\mathrm{ref}}}(v, k_0) + (k - k_0)\,\partial_k \Delta_{q_{\mathrm{ref}}}(v, [k_a, k_b]) > 0$ at $k_0 \in \{k_a, k_b, k_{\mathrm{mid}}\}$, where $\Delta_q(v, k) := F_k(v) - M_k(q)$.
+    \item \emph{\code{grd}:} For some coordinate $i \in \{1, \dots, 7\}$ whose point has no colliding incident edge on $B$, an interval enclosure of $\partial_i F_{[k_a, k_b]}^{(i)}(B)$ excludes $0$.
+    \item \emph{\code{GCF1}:} For some coordinate $i \in \{1, \dots, 7\}$ whose point has no colliding incident edge on $B$, let $g_{\mathrm{pt}}^{(i)} \ni \partial_i F_{k_{\mathrm{mid}}}^{(i)}(m)$, $(g'_k)^{(i)} \ni \partial_k \partial_i F_{[k_a, k_b]}^{(i)}(m)$, and $(H_B)_{i,\cdot} \ni \nabla_v (\partial_i F_k^{(i)})$ over $B \times [k_a, k_b]$ be valid interval enclosures; \emph{and} the resulting centered-form enclosure $g_{\mathrm{pt}}^{(i)} + (g'_k)^{(i)}(k - k_{\mathrm{mid}}) + (H_B)_{i,\cdot} \cdot (v - m)$ excludes $0$ over $(v, k) \in B \times [k_a, k_b]$.
+    \item \emph{\code{PGCF}:} On wholly non-colliding $B$, let $g_{\mathrm{pt}} \ni \nabla_v F_{k_{\mathrm{mid}}}(m)$, $g'_k \ni \partial_k \nabla_v F_{[k_a, k_b]}(m)$, and symmetric $H_B \ni \nabla_v^2 F_k(v)$ over $B \times [k_a, k_b]$ be valid interval enclosures; \emph{and} for a fixed real matrix $C \in \R^{7 \times 7}$, some coordinate of $C g_{\mathrm{pt}} + (C g'_k)(k - k_{\mathrm{mid}}) + (C H_B)(v - m)$ excludes $0$ over $(v, k) \in B \times [k_a, k_b]$.
+    \item \emph{\code{TRAP}:} On wholly non-colliding $B$, let $H_B$ enclose $\nabla_v^2 F_k$ with entry widths $\omega_{ij} := (H_B)_{ij}^{\mathrm{hi}} - (H_B)_{ij}^{\mathrm{lo}}$, let $g_M^c \ni \nabla_v F_k(m)$ over $k \in [k_a, k_b]$, and let $d_{\mathrm{mid}} \le \inf_{k \in [k_a, k_b]} \bigl(F_k(m) - U(k)\bigr)$ be a certified lower bound (computed by applying the \code{nat}/\code{dk} enclosure to the singleton box $\{m\} \times [k_a, k_b]$ against $M_k(q_{\mathrm{ref}}) \ge U(k)$); \emph{and}
+    \begin{equation}
+    \label{eq:trap-rule}
+    d_{\mathrm{mid}} + \frac{1}{2}\inf_{v \in B,\, g \in g_M^c} \bigl(g \cdot (v - m)\bigr)
+    - \frac{1}{8}\sum_{i=1}^7 \omega_{ii} r_i^2 - \frac{1}{4}\sum_{1 \le i < j \le 7} \omega_{ij} r_i r_j \;>\; 0.
+    \end{equation}
+  \end{itemize}
+  Finally, under \emph{\code{bas}}, if $[k_a, k_b] \subset \bigcup_{\nu \in \mathcal{I}} I_\nu$ for a subset of tiles $\mathcal{I}$ with $B \subset T_\nu$ for every $\nu \in \mathcal{I}$, then for every $k \in [k_a, k_b]$ any stationary point in $B$ equals $v_{\mathrm{CP}}^*(k)$ uniquely.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+For (1), the sublevel set $\{P \in (\Sp)^5 : F_k(P) \le U(k)\}$ is nonempty (it contains $\FP(q^*(k))$) and compact because $F_k(P) \le U(k)$ enforces $\ell_{ij}^2 \ge d_{\min}^2 > 0$ on all pairs; hence a global minimizer $P^*$ exists. Choose a closest pair of $P^*$ and rotate in $SO(3)$ to place it at $p_4 = (0, 0, 1)$ and $p_0 = \pi(x_0, 0)$ with $x_0 > 0$. Since $\ell_{4,0}^2 = 4/w_0$, $\ell_{4,i}^2 = 4/w_i$, $\ell_{0,i}^2 = 4((x_i - x_0)^2 + y_i^2)/(w_0 w_i)$, and $\ell_{i,j}^2 = 4\delta_{ij}/(w_i w_j)$, closest-pair minimality $\ell_{4,0}^2 \le \ell_{4,i}^2, \ell_{0,i}^2, \ell_{i,j}^2$ is algebraically equivalent to $x_i^2 + y_i^2 \le x_0^2$, $2x_0 x_i \le x_0^2 - 1$ ($1 \le i \le 3$), and $w_i w_j \le w_0 \delta_{ij}$ ($1 \le i < j \le 3$), while $\ell_{i,j}^2 \ge d_{\min}^2$ is $d_{\min}^2 w_i w_j \le 4\delta_{ij}$ and $d_{\min}^2 \le \ell_{4,0}^2 \le 2$ is $1 \le x_0 \le r_{\max}$. A $180^\circ$ rotation about $p_4 + p_0$ lies in $SO(3)$, swaps $p_4 \leftrightarrow p_0$, and negates $\sum_{i=1}^3 (p_4 - p_0) \cdot p_i = \frac{2}{w_0}\sum_{i=1}^3 \frac{x_i^2 + y_i^2 - 2x_0 x_i - 1}{w_i}$, yielding the final inequality of~\eqref{eq:sym-domain}. Reflecting across the $xz$-plane ($y_i \mapsto -y_i$, in $O(3) \setminus SO(3)$) yields $y_1 + y_2 + y_3 \ge 0$, and permuting $(p_1, p_2, p_3) \in S_3$ orders $y_1 \le y_2 \le y_3$. Moreover, for any $v \in \mathcal{D}_{\mathrm{CP}}$, $x_i^2 + y_i^2 \le x_0^2 \le r_{\max}^2$ gives $x_i, y_i \in [-r_{\max}, r_{\max}]$, and since $t \mapsto (t^2 - 1)/(2t)$ is increasing on $[1, r_{\max}]$, $2x_0 x_i \le x_0^2 - 1$ gives $x_i \le x_{\max}$; hence $\mathcal{D}_{\mathrm{CP}} \times [k_{\mathrm{lo}}, k_{\mathrm{hi}}] \subset B_{\mathrm{root}}$. Because small perturbations of non-colliding $v^*$ in $\R^7$ remain non-colliding, global minimality implies $\nabla_v F_k(v^*) = 0$.
+
+For (2), soundness of in-place contraction $B \mapsto B'$ follows directly from the inequalities~\eqref{eq:sym-domain} defining $\mathcal{D}_{\mathrm{CP}}$ (every point $v \in B \cap \mathcal{D}_{\mathrm{CP}}$ satisfies $y_1 \le y_2 \le y_3$, $y_3 \ge -(y_1 + y_2)$, $|x_i|, |y_i| \le x_0 \le x_{0,\mathrm{hi}}$, and $x_i \le (x_0^2 - 1)/(2 x_0) \le (x_{0,\mathrm{hi}}^2 - 1)/(2 x_{0,\mathrm{lo}})$, so $B \cap \mathcal{D}_{\mathrm{CP}} = B' \cap \mathcal{D}_{\mathrm{CP}}$). Soundness of \code{sym}, \code{nat}, \code{dk}, and \code{grd} is then immediate from $v^* \in \mathcal{D}_{\mathrm{CP}}$, $U(k) \le M_k(q_{\mathrm{ref}})$, and smoothness of $F_k^{(i)}$ on $B \times [k_a, k_b]$. For \code{GCF1}, fix coordinate $i$ whose point has no colliding incident edge on $B$. Because $F_k^{(i)}$ is smooth on the convex box $B \times [k_a, k_b]$, the fundamental theorem of calculus gives
+\begin{align*}
+\partial_i F_k^{(i)}(v) \;=\;& \partial_i F_{k_{\mathrm{mid}}}^{(i)}(m)
+  + (k - k_{\mathrm{mid}})\int_0^1 \partial_k \partial_i F_{k_{\mathrm{mid}} + t(k - k_{\mathrm{mid}})}^{(i)}(m)\,dt \\
+  &+ \left(\int_0^1 \nabla_v \partial_i F_k^{(i)}(m + t(v - m))\,dt\right) \cdot (v - m).
+\end{align*}
+The integrals lie in $(g'_k)^{(i)}$ and $(H_B)_{i,\cdot}$ respectively; if the resulting interval excludes $0$, then $\partial_i F_k(v^*) = \partial_i F_k^{(i)}(v^*) \neq 0$, excluding $v^*$. On wholly non-colliding $B$, the same vector identity holds in all seven coordinates simultaneously, so if any coordinate of its image under fixed $C \in \R^{7 \times 7}$ excludes $0$, then $\nabla_v F_k(v) \neq 0$ throughout $B \times [k_a, k_b]$ (\code{PGCF}). For \code{TRAP}, suppose $v \in B$ satisfies $\nabla_v F_k(v) = 0$, set $h := v - m$ and $\varphi(t) := F_k(m + th)$ for $t \in [0, 1]$, so $\varphi'(1) = \nabla_v F_k(v) \cdot h = 0$. Integrating by parts against $t - \frac{1}{2}$ yields
+\[
+F_k(v) - F_k(m) \;=\; \int_0^1 \varphi'(t)\,dt \;=\; \frac{1}{2}\varphi'(0) - \int_0^1 \left(t - \frac{1}{2}\right)\varphi''(t)\,dt.
+\]
+Let $H_0$ be the midpoint matrix of the symmetric enclosure $H_B$, so $|(\nabla_v^2 F_k(m + th) - H_0)_{ij}| \le \omega_{ij}/2$ with $\omega_{ij} = \omega_{ji}$. Since $\int_0^1 (t - \frac{1}{2})\,dt = 0$ and $\int_0^1 |t - \frac{1}{2}|\,dt = \frac{1}{4}$,
+\[
+\left|\int_0^1 \left(t - \frac{1}{2}\right)\bigl(h^\top \nabla_v^2 F_k(m + th)\,h - h^\top H_0 h\bigr)\,dt\right|
+\;\le\; \frac{1}{8}\sum_{i=1}^7 \omega_{ii} r_i^2 + \frac{1}{4}\sum_{1 \le i < j \le 7} \omega_{ij} r_i r_j.
+\]
+Thus~\eqref{eq:trap-rule} implies $F_k(v) > U(k)$, ruling out any stationary global minimizer in $B \times [k_a, k_b]$. Finally, for \code{bas}, any $k \in [k_a, k_b]$ lies in $I_\nu$ for some $\nu \in \mathcal{I}$; since $B \subset T_\nu$ and $F_k$ is strictly convex on the closed convex box $T_\nu$ with exact stationary point $v_{\mathrm{CP}}^*(k) \in T_\nu$ (Lemma~\ref{lem:fpCP}), $v_{\mathrm{CP}}^*(k)$ is the unique stationary point of $F_k$ on $T_\nu$, forcing $v^* = v_{\mathrm{CP}}^*(k)$.
+\end{proof}
+
+\subsection{Directed-Rounding \texorpdfstring{\code{FE\_UPWARD}}{FE\_UPWARD} Arithmetic and 200-Bit Ball-Arithmetic Checks}
+
+At non-even real exponents $s$,~\eqref{eq:FkStereo7} and its derivatives involve $r^k = \exp(k\log r)$. To avoid reliance on standard-library transcendental enclosures (\code{libm} \code{exp}/\code{log}/\code{pow}) or heuristic padding, \code{cpp/rigorous\_iv.hpp} implements all proof-critical interval operations from IEEE-754 $+, -, \times, /, \sqrt{\cdot}$, exact binary exponent extraction (\code{frexp}), power-of-two scaling (\code{ldexp}), and integer rounding (\code{nearbyint}). Our Layer~2 computation operates under an explicit implementation hypothesis: conforming execution of IEEE-754 binary64 arithmetic with gradual underflow (no flush-to-zero or denormals-are-zero modes) under GCC~15.3.0 with flags \code{-O3 -std=c++17 -frounding-math -fno-fast-math -ffp-contract=off -fopenmp} on \code{ARM64} Linux, together with explicit runtime verification of \code{fesetround(FE\_UPWARD) == 0} and \code{fegetround() == FE\_UPWARD} once at startup and once on each OpenMP worker thread (\code{require\_fe\_upward}, aborting immediately on failure). We note candidly as part of the Layer~2 trust boundary that GCC~15.3.0 ignores \code{\#pragma STDC FENV\_ACCESS ON} (emitting \code{-Wunknown-pragmas}) and documents \code{-frounding-math} as experimental; to mitigate instruction reordering across rounding-mode boundaries, the solver sets \code{FE\_UPWARD} once per thread and never toggles back to round-to-nearest during execution.
+
+All invalid intervals (any \code{NaN} endpoint or reversed endpoints $a_{\mathrm{lo}} > a_{\mathrm{hi}}$) are rejected by \code{iv\_invalid} across every interval primitive and elimination check; \code{pick\_mid} returns \code{NaN} on any non-finite interval, and \code{iv\_dev} computes outward-rounded midpoint deviations. To prevent silent \code{NaN} discarding by IEEE \code{fmax}/\code{fmin}, every maximum and minimum in both the header and solver uses strictly \code{NaN}-propagating helpers (\code{iv\_fmax\_nan}, \code{iv\_fmin\_nan}). Indeterminate extended-real operations ($0 \cdot \infty$ in \code{iv\_mul}/\code{iv\_scale}, $\infty - \infty$ in \code{iv\_add}/\code{iv\_sub}, nonpositive inputs to \code{iv\_inv\_pos}/\code{iv\_log\_pos}, and any non-finite exponent or $(+\infty)^0$ in \code{iv\_pow\_iv}) return $\{\mt{NaN}, \mt{NaN}\}$, while finite-overflow exponential bounds return conservative one-sided enclosures ($[10^{307}, +\infty]$ for $x > 709$, $[0, 10^{-322}]$ for $x < -745$). In \code{cpp/riesz\_eval.hpp}, each pairwise interaction $(i, j)$ writes exclusively to the gradient and Hessian entries of points $i$ and $j$, so any colliding pair is structurally excluded from all non-incident rows (directly implementing $F_k^{(i)}$ in Proposition~\ref{prop:pruning}). The four transcendental primitives are:
+\begin{itemize}
+  \item \emph{Square root (\code{iv\_sqrt\_pos}):} Returns $\{\mt{NaN}, \mt{NaN}\}$ if \code{iv\_invalid}$(a)$ or $a_{\mathrm{lo}} < 0$; otherwise $\overline{\sqrt{a}} = \operatorname{RN}_\uparrow(\sqrt{a_{\mathrm{hi}}})$ (with $0$ at $a_{\mathrm{hi}} = 0$), and
+  \[
+  \underline{\sqrt{a}} \;=\; \begin{cases}
+    0, & a_{\mathrm{lo}} = 0,\\
+    -\operatorname{RN}_\uparrow(-a_{\mathrm{lo}} / \operatorname{RN}_\uparrow(\sqrt{a_{\mathrm{lo}}})), & 0 < a_{\mathrm{lo}} < +\infty,\\
+    +\infty, & a_{\mathrm{lo}} = +\infty.
+  \end{cases}
+  \]
+  \item \emph{Logarithm (\code{iv\_log\_pt}):} Exact binary reduction $x = m \cdot 2^e$ with $m \in [0.7071067811865475,$ $1.4142135623730951]$, $t = (m - 1)/(m + 1)$ ($u = t^2 < 0.03$), an 11-term odd Horner polynomial $\sum_{n=0}^{10} u^n/(2n+1)$ with 256-bit \texttt{Arb}-verified hexadecimal interval coefficients, geometric remainder $|R_{11}(t)| \le \frac{2}{23}|t|\,u^{11}/(1 - u)$, and a Cody--Waite split for $e\log 2$ using a 32-bit-significand leading constant (so $e \cdot \mathrm{LN2\_HI}$ is exact for $|e| \le 1075$) plus an outward-rounded residual enclosure $e \cdot \mathrm{LN2\_LO}$.
+  \item \emph{Exponential (\code{iv\_exp\_pt}):} Cody--Waite reduction $x = n\log 2 + r$ via an integer shift $n = \mt{nearbyint}(x \cdot \mathrm{INV\_LN2})$ ($|n| \le 1075$; the integer $n$ is not trust-critical because $r = x - n\log 2$ is enclosed outward via the exact product $n \cdot \mathrm{LN2\_HI}$ and residual interval $n \cdot \mathrm{LN2\_LO}$), exact power-of-two halving $\exp(r) = \exp(r/2)^2$ whenever $|r| > 0.5$, a 16-term Horner Taylor sum with Lagrange remainder $|R_{16}(r)| \le \frac{2}{16!}|r|^{16}$, and outward-rounded power-of-two scaling by $2^n$ via \code{iv\_scale} with \code{ldexp} (split into two stages when $|n| > 1000$ to preserve outward containment across subnormal and overflow boundaries).
+  \item \emph{Power (\code{iv\_pow\_iv}):} Rejects invalid bases, $a_{\mathrm{lo}} \le 0$, any non-finite exponent $k$, or $(+\infty)^0$. For finite $k_{\mathrm{lo}} \ge 0$, corner monotonicity evaluates $a_{\mathrm{lo}}^{k_1}$ and $a_{\mathrm{hi}}^{k_2}$ ($k_1 = k_{\mathrm{hi}}$ if $a_{\mathrm{lo}} \le 1$, else $k_{\mathrm{lo}}$; $k_2 = k_{\mathrm{hi}}$ if $a_{\mathrm{hi}} \ge 1$, else $k_{\mathrm{lo}}$), falling back to $\exp(k \log a)$ for finite $k_{\mathrm{lo}} < 0$ and rejecting any \code{NaN} endpoint.
+\end{itemize}
+
+To test the exact evaluators compiled into the prover (\code{cpp/riesz\_eval.hpp}) against an independent implementation, we ran 20 deterministic edge-case guards (covering $\sqrt{0}$, $\sqrt{+\infty}$, $0\cdot\infty$, $\infty - \infty$, $(+\infty)^0$, $\pm\infty$ exponents, non-finite \code{pick\_mid}, \code{NaN} propagation through \code{iv\_fmax\_nan}/\code{iv\_fmin\_nan}, and reversed endpoints), 8 explicit 1-ULP outward-rounding and runtime \code{fesetround(FE\_UPWARD)} barrier tests (using \code{volatile} inputs on $+, -, \times, /, \sqrt{\cdot}, \exp, \log$ at non-representable binary64 boundaries so the compiler cannot constant-fold across the rounding-mode barrier), and a randomized 200-bit \texttt{flint.arb}~\cite{Johansson17} sampled-point containment suite using \emph{independent 200-bit automatic differentiation} (2nd-order truncated Taylor jets and mixed $(v, k)$ dual jets evaluated directly on the raw formula~\eqref{eq:FkStereo7}). Across $22{,}000$ unique randomized records ($220{,}000$ scalar containment checks, including $56{,}000$ box interval Hessian $\nabla_v^2 F_k$ entries, $56{,}000$ midpoint Hessian entries, and $14{,}000$ $\partial_k \nabla_v F_k$ entries across both square-pyramid and $\TBP$ neighborhoods on $[15 + 25/512, 40]$), the suite recorded zero skipped checks and zero enclosure violations (Appendix~\ref{app:comp}, Table~\ref{tab:arb}). To test against optimizer-induced rounding drift under \code{-O3}, we additionally recompiled \code{test\_rigorous\_iv.cpp} and \code{joint8d\_riesz.cpp} completely unoptimized (\code{-O0 -frounding-math -fno-fast-math -ffp-contract=off}) and re-ran both the 20 edge-case / 8 1-ULP guards and the tightest-margin transition segment $[15 + 25/512, 16]$ (\code{logs/crosscheck\_O0.log}): the unoptimized binary passed all guards and reproduced the \code{-O3} closure bit-for-bit identically across all $7{,}011{,}756$ leaves, all eight elimination-rule counts, and $256$ inner-basin tiles with zero unresolved boxes. We emphasize candidly that all Layer~2 runs were executed on a single architecture (\code{ARM64} Linux under GCC~15.3.0), and that randomized containment and \code{-O0} cross-checks provide empirical checks rather than a machine-checked proof of the branch-and-bound execution.
+
+\subsection{Joint 8D Closure of \texorpdfstring{$[15 + 25/512, 40]$}{[15 + 25/512, 40]} and Left-Endpoint \texorpdfstring{$\TBP$}{TBP} Margin}
+
+For each exponent segment $[s_{\mathrm{lo}}, s_{\mathrm{hi}}]$, \code{cpp/joint8d\_riesz.cpp} executes three steps matching Proposition~\ref{prop:pruning}: (1) it certifies $d_{\min}^2$ and $\phi'(d_{\min}^2) < 0$ in \code{FE\_UPWARD}, determining the root box $B_{\mathrm{root}}$ in~\eqref{eq:root-box}; (2) it subdivides $[k_{\mathrm{lo}}, k_{\mathrm{hi}}]$ into contiguous closed convex boxes $T_\nu \times I_\nu$, bracketing $q^*(k) \in [q_a, q_b]$ via $(1 - q_a)^{k_b + 1} > (2 + 2^{-k_a})q_a$ and $(1 - q_b)^{k_a + 1} < (2 + 2^{-k_b})q_b$ and certifying strict positive-definiteness of $\nabla_v^2 F_k$ on $T_\nu \times I_\nu$ via congruence-preconditioned Gershgorin diagonal dominance $P^\top \nabla_v^2 F_{I_\nu}(T_\nu) P \succ 0$ (every bridge tile satisfies $\min\text{Gersh} > 0.05$, exact binary64 minimum \code{0x1.99ee525c251p-5}); and (3) it adaptively subdivides $B_{\mathrm{root}}$ in both spatial and exponent dimensions, using left-preconditioned $k$-centered gradients $C \cdot \partial_k \nabla_v F \approx -dv_{\mathrm{CP}}^*/dk$ (\code{PGCF}) to suppress $k$-wrapping near the moving square-pyramid curve.
+
+\paragraph{Elimination of the $\TBP$ neighborhood at the left endpoint $s = 15 + 25/512$.}
+At the left boundary $s = 15 + 25/512$ ($k = 7 + 537/1024 = 7.5244140625$), which lies $7.51 \times 10^{-4}$ above the transition $s^* \approx 15.04807739$, the triangular bipyramid is a stationary point of $F_k$ ($\nabla_v F_k = 0$) with two canonical representatives in $\mathcal{D}_{\mathrm{CP}}$ (depending on whether a polar or an equatorial vertex is placed at $p_N$):
+\[
+v_{\TBP}^{(1)} \;=\; \Bigl(1,\, -\tfrac{1}{2},\, -\tfrac{\sqrt{3}}{2},\, 0,\, 0,\, -\tfrac{1}{2},\, \tfrac{\sqrt{3}}{2}\Bigr),
+\qquad
+v_{\TBP}^{(2)} \;=\; \Bigl(1,\, 0,\, -\tfrac{1}{\sqrt{3}},\, -1,\, 0,\, 0,\, \tfrac{1}{\sqrt{3}}\Bigr).
+\]
+Neither point can be eliminated by a sound gradient-only rule (\code{grd}, \code{GCF1}, \code{PGCF}). Direct 200-bit \texttt{Arb} evaluation at $k = 7 + 537/1024$ gives $F_k(\TBP) \approx 6.147382329$ and $U(k) \approx 6.147362752$, leaving a positive normalized margin
+\[
+F_k(\TBP) - U(k) \;\approx\; 1.95769 \times 10^{-5} \;>\; 0 \qquad \bigl(E_s(\TBP) - E_s(\FP(q^*)) \approx 1.0633 \times 10^{-7}\bigr).
+\]
+Moreover, $k \mapsto F_k(\TBP) - U(k)$ is strictly increasing across $[7 + 537/1024, 8]$: since $0.87^9 > (2 + 2^{-7})(0.13)$, the equilibrium equation~\eqref{eq:qstar-eq} forces $q^*(k) > 0.13$ on this interval, so Lemma~\ref{lem:qstar-unique} (together with $4(1 + 2^{-k-1})(1 - q^2)^{-k} > 4$) gives $-U'(k) > 4(0.13)^2/(1 - 0.13^2) > 0.0687$, whereas $-F_k'(\TBP) = (\log 2)\,2^{-k} + 3\log(3/2)\,(2/3)^k < 0.0614$ throughout $[7 + 537/1024, 8]$. In \code{joint8d\_riesz.cpp}, every terminal leaf enclosing $(v_{\TBP}^{(1)}, 7 + 537/1024)$ or $(v_{\TBP}^{(2)}, 7 + 537/1024)$ is eliminated by \code{TRAP} without bisecting $k \in [7 + 537/1024, 8]$ ($q_{\mathrm{lo}} \approx 0.139097$). For leaves whose midpoints $m$ are offset from $v_{\TBP}^{(j)}$, the midpoint excess $d_{\mathrm{mid}}$ can exceed the exact $\TBP$ gap while the linear term $\frac{1}{2}\inf(g \cdot (v - m))$ is $O(\|\nabla_v^2 F_k\|\,r^2)$ (comparable in magnitude to $d_{\mathrm{mid}} - (F_k(\TBP) - U(k))$), yet the combined trapezoid lower bound remains strictly positive. Moreover, because \code{sym\_clip\_c} contracts $y$-intervals along shared dyadic bounds at zero tree-depth cost and clips $x$-intervals against $[-x_{0,\mathrm{hi}}, x_{\max}(x_{0,\mathrm{hi}})]$ (Proposition~\ref{prop:pruning}(2)), a depth-75 leaf around $v_{\TBP}^{(1)}$ can achieve the spatial widths of 80 pure dyadic splits, and leaves around $v_{\TBP}^{(2)}$ can acquire non-dyadic widths. Concretely (quoting outward-safe bounds whose arithmetic difference is strictly verified):
+\begin{itemize}
+  \item For $v_{\TBP}^{(1)}$, a depth-75 terminal leaf has $\ell_\infty$ side length $6.912 \times 10^{-4}$ ($\ell_2$ diameter $1.432 \times 10^{-3}$), midpoint $m \approx (1.000212, -0.499693, -0.865878, -0.000116, -0.000149, -0.499693, 0.865878)$, $d_{\mathrm{mid}} \ge 4.6392 \times 10^{-5}$, $\frac{1}{2}\inf(g \cdot (v - m)) \ge -4.2387 \times 10^{-5}$, and Hessian oscillation remainder $\le 2.860 \times 10^{-6}$, giving net \code{TRAP} margin $\ge (4.6392 - 4.2387 - 0.2860) \times 10^{-5} = 1.145 \times 10^{-6} > 0$ (exact binary64 lower bound $1.146458 \times 10^{-6}$).
+  \item For $v_{\TBP}^{(2)}$, a depth-74 terminal leaf has $\ell_\infty$ side length $1.783 \times 10^{-3}$ ($\ell_2$ diameter $2.478 \times 10^{-3}$), midpoint $m \approx (1.000425, -0.000116, -0.577252, -0.999948, 0.000297, -0.000116, 0.577550)$, $d_{\mathrm{mid}} \ge 4.2857 \times 10^{-5}$, $\frac{1}{2}\inf(g \cdot (v - m)) \ge -3.8210 \times 10^{-5}$, and remainder $\le 3.266 \times 10^{-6}$, giving net \code{TRAP} margin $\ge (4.2857 - 3.8210 - 0.3266) \times 10^{-5} = 1.381 \times 10^{-6} > 0$ (exact binary64 lower bound $1.383608 \times 10^{-6}$).
+\end{itemize}
+
+Across all seven contiguous segments covering $[15 + 25/512, 40]$, the final hardened solver terminates with zero unresolved boxes across $136{,}318{,}982$ leaves and $840$ certified inner-basin tiles (Figure~\ref{fig:scaling}; complete statistics in Appendix~\ref{app:comp}, Table~\ref{tab:joint8d}). Two boundary-sensitivity controls on the exact same binary confirm detection of unabsorbed minimizers: disabling inner-basin tile absorption on $[15.99, 16.0]$ leaves $1{,}345$ unresolved boxes around $\FP(q^*)$, and running on the $\TBP$-optimal interval $[15.0, 15.04]$ below $s^*$ leaves $352$ unresolved boxes around $\TBP$. As a supplementary overlap check inside the half-line regime already proved by Theorem~\ref{thm:halfline}, two additional segments covering $[40, 60]$ executed on the exact same final binary also terminate with zero unresolved boxes across $45{,}998{,}670$ leaves ($94$ tiles).
+
+\begin{proof}[Proof of Theorem~\ref{thm:bridge}]
+The seven contiguous intervals of Table~\ref{tab:joint8d} partition $[15 + 25/512, 40]$. Fix any $s \in [15 + 25/512, 40]$, choose a segment $[s_{\mathrm{lo}}, s_{\mathrm{hi}}]$ containing $s$, and set $k = s/2 \in [k_{\mathrm{lo}}, k_{\mathrm{hi}}]$. By Proposition~\ref{prop:pruning}(1), $E_s$ attains a global minimum on $(\Sp)^5$, and every global minimizer $P^*$ is congruent modulo $O(3) \times S_5$ to a non-colliding canonical representative $v^* \in \mathcal{D}_{\mathrm{CP}}$ with $(v^*, k) \in B_{\mathrm{root}}$, $\nabla_v F_k(v^*) = 0$, and $F_k(v^*) \le U(k)$. For this segment, \code{joint8d\_riesz.cpp} certifies $d_{\min}^2$ and a contiguous family of strictly positive-definite closed convex tiles $\{(T_\nu, I_\nu)\}$ covering $[k_{\mathrm{lo}}, k_{\mathrm{hi}}]$, partitions $B_{\mathrm{root}}$ into finitely many closed leaves, and terminates with zero unresolved leaves. Hence $(v^*, k)$ lies in at least one closed leaf $B \times [k_a, k_b]$. By Proposition~\ref{prop:pruning}(2), none of the seven exclusion rules (\code{sym}, \code{nat}, \code{dk}, \code{grd}, \code{GCF1}, \code{PGCF}, \code{TRAP}) can apply to $B \times [k_a, k_b]$, so this leaf must be discharged by \code{bas}, forcing $v^* = v_{\mathrm{CP}}^*(k)$ uniquely. Lemma~\ref{lem:fpCP} then implies that $P^*$ is congruent modulo $O(3) \times S_5$ to $\FP(q^*(s/2))$ and $E_s(P^*) = E_s(\FP(q^*(s/2)))$.
+\end{proof}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig4_joint8d_and_kernel_scaling.pdf}
+\caption{(a) Joint 8D \code{FE\_UPWARD} leaf density (millions of leaves per unit exponent width $\Delta s$) and $k$-split share across all 9 contiguous segments executed on the final hardened binary spanning $[15 + 25/512, 60]$ (seven bridge segments on $[15 + 25/512, 40]$ plus two supplementary overlap segments on $[40, 60]$). (b) Decomposition of terminal leaves by elimination rule across the seven bridge segments (inner-basin \code{bas} leaves account for $< 0.02\%$ of each segment).}
+\label{fig:scaling}
+\end{figure}
+
+As a supporting Layer~1 check of the local curvature structure immediately above the phase transition, the Lean~4 package \code{RieszContinuousS} independently formalizes uniform-radius local uniqueness around the moving square-pyramid curve throughout $[15 + 25/512, 16]$ via 256 contiguous kernel-checked congruence-Gershgorin tiles (Appendix~\ref{app:lean}):
+
+\begin{proposition}[Supporting Lean~4 Local Uniqueness Tube on ${[15 + 25/512, 16]}$]
+\label{prop:local-tube}
+For every real exponent $s \in [15 + 25/512, 16]$ and every $v \in \R^7$ satisfying $\|v - v_{\mathrm{CP}}^*(s/2)\|_{\infty} \le 2^{-16}$, the five lifted points on $\Sp$ are pairwise distinct and $F_{s/2}(v_{\mathrm{CP}}^*(s/2)) \le F_{s/2}(v)$, with equality if and only if $v = v_{\mathrm{CP}}^*(s/2)$.
+\end{proposition}
+
+\begin{remark}[Outlook for Independent Bridge Replay]
+Proposition~\ref{prop:local-tube} is not required for Theorem~\ref{thm:bridge} or Corollary~\ref{cor:all-s}, but confirms inside the Lean~4 kernel that the square-pyramid curve possesses a uniform positive-definite basin on $[15 + 25/512, 16]$. Emitting a compressed subdivision certificate for the $136.3\text{M}$-leaf global bridge and replaying it in an independent multiprecision or proof-assistant checker remains natural future work to move Theorem~\ref{thm:bridge} into Layer~1.
+\end{remark}
+
+% ==============================================================================
+\appendix
+\section{Computational Realizations and Directed-Rounding Checks}
+\label{app:comp}
+
+All seven bridge segments covering $[15 + 25/512, 40]$, the two supplementary overlap segments covering $[40, 60]$, and both boundary-sensitivity controls were executed on \code{ARM64} Linux using the exact final hardened binary compiled from \code{cpp/joint8d\_riesz.cpp} (enforcing the binary-tree accounting invariant $1 + N_x + N_k = N_{\mathrm{leaves}} + N_{\mathrm{open}}$ on every segment), \code{cpp/riesz\_eval.hpp}, and \code{cpp/rigorous\_iv.hpp} with GCC~15.3.0 (\code{-O3 -std=c++17 -frounding-math -fno-fast-math -ffp-contract=off -fopenmp}), and are archived in \code{logs/interval\_15\_to\_16.log}, \code{logs/intervals\_16\_to\_40.log}, \code{logs/intervals\_40\_to\_60.log}, and \code{logs/adversarial\_tests.log}, alongside the unoptimized \code{-O0} cross-check receipt in \code{logs/crosscheck\_O0.log}. Table~\ref{tab:joint8d} records the complete segment-by-segment statistics.
+
+\begin{table}[htbp]
+\centering
+\caption{Segment-by-segment realization of the final hardened \code{FE\_UPWARD} Joint 8D prover across $[15 + 25/512, 60]$ (every segment terminating with zero unresolved boxes; decimal summaries are formatted under \code{FE\_UPWARD}, while exact binary64 lower bounds for $\min\text{Gersh}$ are archived in hexadecimal in every log header, all strictly exceeding $0.05$). The first seven segments establish Theorem~\ref{thm:bridge}; the final two segments provide a supplementary overlap check inside Theorem~\ref{thm:halfline} on the exact same binary.}
+\label{tab:joint8d}
+\scriptsize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+Segment $[s_{\mathrm{lo}}, s_{\mathrm{hi}}]$ & Tiles & $\min\text{Gersh}$ & $d_{\min}^2$ & Total Leaves & $x$-Splits & $k$-Splits & Max Depth \\
+\midrule
+$[15 + 25/512,\; 16]$ & 256 & 0.0502 & 1.611372 & $7{,}011{,}756$ & $6{,}626{,}699$ & $385{,}056$ & 120 \\
+$[16,\; 17]$          & 148 & 0.0515 & 1.629113 & $6{,}964{,}926$ & $6{,}574{,}386$ & $390{,}539$ & 114 \\
+$[17,\; 18]$          &  72 & 0.0534 & 1.646600 & $6{,}961{,}838$ & $6{,}567{,}372$ & $394{,}465$ & 107 \\
+$[18,\; 20]$          &  95 & 0.0515 & 1.658141 & $10{,}421{,}115$ & $9{,}450{,}435$ & $970{,}679$ & 109 \\
+$[20,\; 24]$          & 104 & 0.0507 & 1.682270 & $19{,}443{,}102$ & $16{,}369{,}065$ & $3{,}074{,}036$ & 109 \\
+$[24,\; 30]$          &  84 & 0.0501 & 1.728941 & $34{,}303{,}353$ & $27{,}931{,}165$ & $6{,}372{,}187$ & 106 \\
+$[30,\; 40]$          &  81 & 0.0519 & 1.779810 & $51{,}212{,}892$ & $42{,}012{,}981$ & $9{,}199{,}910$ & 104 \\
+\midrule
+\textbf{Bridge $[15 + \frac{25}{512}, 40]$} & \textbf{840} & $\mathbf{> 0.0500}$ & \textbf{1.611--1.780} & $\mathbf{136{,}318{,}982}$ & $\mathbf{115{,}532{,}103}$ & $\mathbf{20{,}786{,}872}$ & \textbf{120} \\
+\midrule
+$[40,\; 50]$          &  62 & 0.0506 & 1.836048 & $24{,}289{,}818$ & $22{,}001{,}471$ & $2{,}288{,}346$ & 104 \\
+$[50,\; 60]$          &  32 & 0.0520 & 1.870028 & $21{,}708{,}852$ & $20{,}640{,}487$ & $1{,}068{,}364$ &  99 \\
+\midrule
+\textbf{Overlap $[40, 60]$} & \textbf{94} & $\mathbf{> 0.0500}$ & \textbf{1.836--1.870} & $\mathbf{45{,}998{,}670}$ & $\mathbf{42{,}641{,}958}$ & $\mathbf{3{,}356{,}710}$ & \textbf{104} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+On the first bridge segment $[15 + 25/512, 16]$, the $7{,}011{,}756$ leaves decompose by elimination rule into $\mt{sym} = 989{,}105$, $\mt{nat} = 383{,}100$, $\mt{dk} = 16$, $\mt{grd} = 1{,}644{,}316$, $\mt{gcf} = 1{,}820{,}729$, $\mt{pgcf} = 207{,}533$, $\mt{trap} = 1{,}966{,}246$, and $\mt{bas} = 711$. In \code{logs/adversarial\_tests.log}, disabling inner-basin absorption on $[15.99, 16.0]$ leaves $1{,}345$ unresolved boxes ($3{,}068{,}838$ leaves), and running on $[15.0, 15.04]$ below $s^*$ leaves $352$ unresolved boxes ($3{,}798{,}972$ leaves). Table~\ref{tab:arb} summarizes the expanded 200-bit \texttt{flint.arb} randomized containment checks of \code{cpp/rigorous\_iv.hpp} and \code{cpp/riesz\_eval.hpp} archived in \code{logs/arb\_check.log} (reproduced via \code{cd cpp \&\& make all check-arb}).
+
+\begin{table}[htbp]
+\centering
+\caption{Randomized 200-bit \texttt{flint.arb} sampled-point containment checks of \code{cpp/rigorous\_iv.hpp} and \code{cpp/riesz\_eval.hpp} (\code{logs/arb\_check.log}; 0 skipped, 0 violations, plus 20/20 deterministic edge-case guards and 8/8 1-ULP outward-rounding barrier guards). Box Hessian and $\partial_k \nabla_v F_k$ ground truths are computed independently by 200-bit \texttt{Arb} automatic differentiation. $^*$Rows 3--5 evaluate three shared-evaluator families on the same $2{,}000$ randomized v4 records ($2{,}000 \times 80 = 160{,}000$ scalar checks), giving $22{,}000$ unique records in total.}
+\label{tab:arb}
+\scriptsize
+\setlength{\tabcolsep}{2.0pt}
+\begin{tabular}{@{}lrrrl@{}}
+\toprule
+Enclosure Family & Records & Scalar Checks & Viol. & Notes \\
+\midrule
+Elementary \code{log}, \code{exp}, \code{pow}, \code{sqrt} & $10{,}000$ & $40{,}000$ & 0 & Max width: 2--790 ULPs \\
+8D boxes ($F_k$ and $\partial_k F_k$) & $10{,}000$ & $20{,}000$ & 0 & Outward containment \\
+Box \code{eval\_vgh\_c} ($F_k$, $\nabla_v F_k$, $\nabla_v^2 F_k$) & $2{,}000^*$ & $72{,}000$ & 0 & 56,000 box Hessian checks \\
+Midpoint \code{eval\_mid\_vgh\_dk} ($\partial_k \nabla_v F_k$, $g_{\mathrm{enc}}$, $H_{\mathrm{mid}}$) & (shared)$^*$ & $84{,}000$ & 0 & 14,000 $\partial_k\nabla_v F_k$, 56,000 $H_{\mathrm{mid}}$ \\
+Reference $U_{\FP}(q_0, k)$ and $\partial_k U_{\FP}(q_0, k)$ & (shared)$^*$ & $4{,}000$ & 0 & Outward containment \\
+\midrule
+\textbf{Total} & $\mathbf{22{,}000}$ & $\mathbf{220{,}000}$ & \textbf{0} & \textbf{0 skipped; 20/20 edge, 8/8 1-ULP} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================================
+\section{Lean~4 Formalization Definitions, Signatures, and Axiom Audit}
+\label{app:lean}
+
+The Lean~\texttt{v4.36.0} package \code{lean/RieszContinuousS/} (pinned to Mathlib~\texttt{v4.36.0}, commit \code{fc4f59e577feb1a4\allowbreak 956671bc04ac18aaaf8cd842}) formalizes Theorem~\ref{thm:halfline} and Proposition~\ref{prop:local-tube}. Compiling \code{lake build RieszContinuousS.Audit} executes a meta-level \code{Lean.collectAxioms} traversal of the kernel environment across all 38 audited declarations (alongside explicit \code{\#print axioms} output) and aborts if any declaration depends on an axiom outside \code{\{propext, Classical.choice, Quot.sound\}}.
+
+To allow direct human inspection of statement fidelity for both Theorem~\ref{thm:halfline} and Proposition~\ref{prop:local-tube}---including non-vacuity of \code{qStar} and non-degeneracy of \code{squarePyramid} under Mathlib's totalized convention $0^{-s} = 0$---we reproduce verbatim the core definitions and headline theorem signatures from \code{ContinuousEnergy.lean}, \code{HalfLine40Geom.lean}, \code{HalfLine40.lean}, and \code{TubeCert15To16.lean}:
+
+\begin{lstlisting}
+-- ContinuousEnergy.lean
+abbrev Vec3 := ℝ × ℝ × ℝ
+def dot3 (a b : Vec3) : ℝ := a.1 * b.1 + a.2.1 * b.2.1 + a.2.2 * b.2.2
+def normSq3 (a : Vec3) : ℝ := dot3 a a
+def distSq3 (a b : Vec3) : ℝ :=
+  (a.1 - b.1) ^ 2 + (a.2.1 - b.2.1) ^ 2 + (a.2.2 - b.2.2) ^ 2
+def OnSphere (p : Vec3) : Prop := normSq3 p = 1
+
+noncomputable def fpEq (k q : ℝ) : ℝ :=
+  (1 - q) ^ (k + 1) - (2 + (2 : ℝ) ^ (-k)) * q
+
+theorem exists_unique_qStar {k : ℝ} (hk : 0 < k) :
+    ∃! q : ℝ, q ∈ Set.Ioo (0 : ℝ) 1 ∧ fpEq k q = 0
+
+noncomputable def qStar (k : ℝ) : ℝ :=
+  if hk : 0 < k then (exists_unique_qStar hk).choose else 1 / 8
+
+lemma qStar_mem_Ioo {k : ℝ} (hk : 0 < k) : qStar k ∈ Set.Ioo (0 : ℝ) 1
+lemma qStar_eq {k : ℝ} (hk : 0 < k) :
+    (1 - qStar k) ^ (k + 1) = (2 + (2 : ℝ) ^ (-k)) * qStar k
+
+-- Stereographic coordinates and 7D energy (for Proposition 6.3)
+def px7 (v : Fin 7 → ℝ) : Fin 4 → ℝ
+  | ⟨0, _⟩ => v 0 | ⟨1, _⟩ => v 1 | ⟨2, _⟩ => v 3 | ⟨3, _⟩ => v 5
+def py7 (v : Fin 7 → ℝ) : Fin 4 → ℝ
+  | ⟨0, _⟩ => 0   | ⟨1, _⟩ => v 2 | ⟨2, _⟩ => v 4 | ⟨3, _⟩ => v 6
+def qPt (x y : ℝ) : ℝ := 1 + x ^ 2 + y ^ 2
+def d2Pt (x1 y1 x2 y2 : ℝ) : ℝ := (x1 - x2) ^ 2 + (y1 - y2) ^ 2
+def NonColliding7 (v : Fin 7 → ℝ) : Prop :=
+  0 < d2Pt (px7 v 0) (py7 v 0) (px7 v 1) (py7 v 1) ∧
+  0 < d2Pt (px7 v 0) (py7 v 0) (px7 v 2) (py7 v 2) ∧
+  0 < d2Pt (px7 v 0) (py7 v 0) (px7 v 3) (py7 v 3) ∧
+  0 < d2Pt (px7 v 1) (py7 v 1) (px7 v 2) (py7 v 2) ∧
+  0 < d2Pt (px7 v 1) (py7 v 1) (px7 v 3) (py7 v 3) ∧
+  0 < d2Pt (px7 v 2) (py7 v 2) (px7 v 3) (py7 v 3)
+noncomputable def rPair (x1 y1 x2 y2 : ℝ) : ℝ :=
+  qPt x1 y1 * qPt x2 y2 / (2 * d2Pt x1 y1 x2 y2)
+noncomputable def FkStereo7 (k : ℝ) (v : Fin 7 → ℝ) : ℝ :=
+  (qPt (px7 v 0) (py7 v 0) / 2) ^ k + (qPt (px7 v 1) (py7 v 1) / 2) ^ k +
+  (qPt (px7 v 2) (py7 v 2) / 2) ^ k + (qPt (px7 v 3) (py7 v 3) / 2) ^ k +
+  (rPair (px7 v 0) (py7 v 0) (px7 v 1) (py7 v 1)) ^ k +
+  (rPair (px7 v 0) (py7 v 0) (px7 v 2) (py7 v 2)) ^ k +
+  (rPair (px7 v 0) (py7 v 0) (px7 v 3) (py7 v 3)) ^ k +
+  (rPair (px7 v 1) (py7 v 1) (px7 v 2) (py7 v 2)) ^ k +
+  (rPair (px7 v 1) (py7 v 1) (px7 v 3) (py7 v 3)) ^ k +
+  (rPair (px7 v 2) (py7 v 2) (px7 v 3) (py7 v 3)) ^ k
+noncomputable def fpCP (q : ℝ) : Fin 7 → ℝ
+  | ⟨0, _⟩ => Real.sqrt (1 + q ^ 2) / Real.sqrt (1 - q ^ 2)
+  | ⟨1, _⟩ => -Real.sqrt (1 - q ^ 2) / Real.sqrt (1 + q ^ 2)
+  | ⟨2, _⟩ => -2 * q / (Real.sqrt (1 - q ^ 2) * Real.sqrt (1 + q ^ 2))
+  | ⟨3, _⟩ => q ^ 2 / (Real.sqrt (1 - q ^ 2) * Real.sqrt (1 + q ^ 2))
+  | ⟨4, _⟩ => -q / (Real.sqrt (1 - q ^ 2) * Real.sqrt (1 + q ^ 2))
+  | ⟨5, _⟩ => -q * Real.sqrt (1 - q ^ 2) / (Real.sqrt (1 + q ^ 2) * (1 + q))
+  | ⟨6, _⟩ => Real.sqrt (1 - q ^ 2) / (Real.sqrt (1 + q ^ 2) * (1 + q))
+
+-- HalfLine40Geom.lean
+def IsOrtho3 (R : Vec3 → Vec3) : Prop :=
+  ∀ u v : Vec3, dot3 (R u) (R v) = dot3 u v
+
+noncomputable def squarePyramid (q : ℝ) : Fin 5 → Vec3
+  | ⟨0, _⟩ => (0, 0, 1)
+  | ⟨1, _⟩ => (Real.sqrt (1 - q ^ 2), 0, -q)
+  | ⟨2, _⟩ => (-Real.sqrt (1 - q ^ 2), 0, -q)
+  | ⟨3, _⟩ => (0, Real.sqrt (1 - q ^ 2), -q)
+  | ⟨4, _⟩ => (0, -Real.sqrt (1 - q ^ 2), -q)
+
+lemma squarePyramid_onSphere {q : ℝ} (hq0 : 0 < q) (hq1 : q < 1) :
+    ∀ i : Fin 5, OnSphere (squarePyramid q i)
+lemma squarePyramid_pairwise_ne {q : ℝ} (hq0 : 0 < q) (hq1 : q < 1) :
+    Pairwise (fun i j : Fin 5 => squarePyramid q i ≠ squarePyramid q j)
+
+-- HalfLine40.lean
+noncomputable def rieszEnergy (s : ℝ) (P : Fin 5 → Vec3) : ℝ :=
+  (Real.sqrt (distSq3 (P 0) (P 1))) ^ (-s) + (Real.sqrt (distSq3 (P 0) (P 2))) ^ (-s) +
+  (Real.sqrt (distSq3 (P 0) (P 3))) ^ (-s) + (Real.sqrt (distSq3 (P 0) (P 4))) ^ (-s) +
+  (Real.sqrt (distSq3 (P 1) (P 2))) ^ (-s) + (Real.sqrt (distSq3 (P 1) (P 3))) ^ (-s) +
+  (Real.sqrt (distSq3 (P 1) (P 4))) ^ (-s) + (Real.sqrt (distSq3 (P 2) (P 3))) ^ (-s) +
+  (Real.sqrt (distSq3 (P 2) (P 4))) ^ (-s) + (Real.sqrt (distSq3 (P 3) (P 4))) ^ (-s)
+
+theorem riesz_S2_halfline_40_to_infty_unscaled_optimal {s : ℝ} (hs : 40 ≤ s)
+    {P : Fin 5 → Vec3} (hS : ∀ i, OnSphere (P i))
+    (hD : Pairwise (fun i j => P i ≠ P j)) :
+    rieszEnergy s (squarePyramid (qStar (s / 2))) ≤ rieszEnergy s P
+
+theorem riesz_S2_halfline_40_to_infty_unscaled_unique {s : ℝ} (hs : 40 ≤ s)
+    {P : Fin 5 → Vec3} (hS : ∀ i, OnSphere (P i))
+    (hD : Pairwise (fun i j => P i ≠ P j)) :
+    rieszEnergy s P = rieszEnergy s (squarePyramid (qStar (s / 2))) ↔
+      ∃ (σ : Equiv.Perm (Fin 5)) (R : Vec3 → Vec3),
+        IsOrtho3 R ∧ ∀ i : Fin 5, R (P (σ i)) = squarePyramid (qStar (s / 2)) i
+
+-- TubeCert15To16.lean (Proposition 6.3)
+theorem riesz_continuous_s_15_25_512_to_16_inner_tube_ball_unique :
+    ∀ s : ℝ, (15 + 25 / 512 : ℝ) ≤ s → s ≤ 16 →
+      ∀ v : Fin 7 → ℝ,
+        (∀ m : Fin 7, |v m - fpCP (qStar (s / 2)) m| ≤ (2 : ℝ) ^ (-16 : ℤ)) →
+        NonColliding7 v ∧
+        FkStereo7 (s / 2) (fpCP (qStar (s / 2))) ≤ FkStereo7 (s / 2) v ∧
+        (FkStereo7 (s / 2) v = FkStereo7 (s / 2) (fpCP (qStar (s / 2))) ↔
+          v = fpCP (qStar (s / 2)))
+\end{lstlisting}
+
+Additionally, \code{HalfLine40.lean} proves \code{isOrtho3\_add}, \code{isOrtho3\_smul}, \code{isOrtho3\_has\_inverse}, and \code{isOrtho3\_bijective}, showing that \code{IsOrtho3 R} is equivalent to membership in $O(3)$. Table~\ref{tab:lean-map} summarizes the theorem-to-declaration correspondence and verified axiom sets archived in \code{logs/lean\_clean\_audit.log}. Cryptographic SHA-256 checksums for all archive files are recorded in \code{SHA256SUMS.txt} and verified via \code{sha256sum -c SHA256SUMS.txt} and \code{verify.py}.
+
+\begin{table}[htbp]
+\centering
+\caption{Formalized results and Lean~\texttt{v4.36.0} declarations in \code{RieszContinuousS}.}
+\label{tab:lean-map}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}p{7.7cm}>{\raggedright\arraybackslash}p{4.6cm}@{}}
+\toprule
+Manuscript Result & Lean Declaration (\code{RieszContinuousS.*}) & Verified Axioms \\
+\midrule
+Theorem~\ref{thm:halfline} (opt.) & \code{HalfLine40.riesz\_S2\_halfline\_40\_to\_infty\_unscaled\_optimal} & \code{[propext, Classical.choice, Quot.sound]} \\
+Theorem~\ref{thm:halfline} (uniq.) & \code{HalfLine40.riesz\_S2\_halfline\_40\_to\_infty\_unscaled\_unique} & \code{[propext, Classical.choice, Quot.sound]} \\
+Theorem~\ref{thm:halfline} ($O(3)$) & \code{HalfLine40.\{isOrtho3\_add, isOrtho3\_smul, isOrtho3\_has\_inverse, isOrtho3\_bijective\}} & \code{[propext, Classical.choice, Quot.sound]} \\
+Lemma~\ref{lem:qstar-unique} & \code{ContinuousEnergy.exists\_unique\_qStar}, \code{HalfLine40Scalar.\{Uk\_strictAnti, Mk\_unique\_min\}} & \code{[propext, Classical.choice, Quot.sound]} \\
+Props.~\ref{prop:bootstrap}--\ref{prop:entropy} & \code{HalfLine40Geom.\{squarePyramid\_onSphere, squarePyramid\_pairwise\_ne, min\_pair\_t\_lt\_016, largest\_gap\_sin\_d\_lt\_020\}} & \code{[propext, Classical.choice, Quot.sound]} \\
+Lemma~\ref{lem:fpCP} & \code{ContinuousEnergy.gradFk\_7\_fpCP\_zero}, \code{TubeCert15To16.\{fpCP\_lifted\_congruent\_squarePyramid, nonColliding7\_lift7ToSphere\_onSphere\_and\_pairwise\_ne\}} & \code{[propext, Classical.choice, Quot.sound]} \\
+Proposition~\ref{prop:local-tube} & \code{TubeCert15To16.riesz\_continuous\_s\_15\_25\_512\_to\_16\_inner\_tube\_ball\_unique} & \code{[propext, Classical.choice, Quot.sound]} \\
+Tile checks & \code{TubeShard0.tile\_000\_ok}, \code{TubeShard31.tile\_255\_ok} & \code{[propext]} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================================
+\section{Certified Rational Enclosures for Sections~\ref{sec:scalar}--\ref{sec:logsym}}
+\label{app:rationals}
+
+To make the paper proof of Theorem~\ref{thm:halfline} checkable independently of floating-point calculator approximations, Table~\ref{tab:rationals} collects strict rational enclosures for the principal transcendental inequalities invoked in Sections~\ref{sec:scalar}--\ref{sec:logsym} (each certified both inside Lean~4 and independently in 200-bit \texttt{flint.arb} by \code{verify.py}). For Table~\ref{tab:boot}, exact rational arithmetic on the parameters $(T, \alpha_0, Z, r_{\min}, \cos\vartheta)$ in the three rows certifies the strict outward-rounded rational squared bounds $\tilde{D}_{\delta < 0}^2 < 112{,}583/10^6 < 0.1156 = 0.34^2$ ($\tilde{D} < 0.336$), $\tilde{D}_{\delta < 0}^2 < 26{,}663/10^6 < 0.0676 = 0.26^2$ ($\tilde{D} < 0.164$), and $\tilde{D}_{\delta < 0}^2 < 14{,}900/10^6 < 0.0256 = 0.16^2$ ($\tilde{D} < 0.123$), together with the $\delta \ge 0$ squared bounds $\tilde{D}^2 < 50{,}443/10^6 < 0.34^2$ ($\tilde{D} < 0.225$), $\tilde{D}^2 < 60{,}840/10^6 < 0.26^2$ ($\tilde{D} < 0.247$), and $\tilde{D}^2 < 18{,}218/10^6 < 0.16^2$ ($\tilde{D} < 0.136$).
+
+\begin{table}[htbp]
+\centering
+\caption{Certified rational enclosures for the principal scalar transcendental inequalities in Sections~\ref{sec:scalar}--\ref{sec:logsym}.}
+\label{tab:rationals}
+\scriptsize
+\setlength{\tabcolsep}{4.0pt}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Quantity & Rational Enclosure & Inequality Used & Location \\
+\midrule
+$M_{20}(17/200)$ & $(2703/500,\; 5407/1000)$ & $< 5.41$ & Lemma~\ref{lem:qstar-unique}, Prop.~\ref{prop:envelopes} \\
+$\Uone(20)$ & $(2707/500,\; 1083/200)$ & $> 5.41$ & Prop.~\ref{prop:envelopes} \\
+$\Uzero(20)$ & $(5447/1000,\; 681/125)$ & $> \Uone(20)$ & Prop.~\ref{prop:envelopes} \\
+$e^{-1.7} - \frac{1}{2}e^{-1}$ & $(-13/10000,\; -3/2500)$ & $< 0$ & Prop.~\ref{prop:envelopes} \\
+$2.32\log 20$ & $(695/100,\; 69501/10000)$ & $> 6.9 > c_0 + 2.32$ & Prop.~\ref{prop:envelopes} \\
+$(\log 5.41)/20$ & $(211/2500,\; 169/2000)$ & $< 0.085$ & Eq.~\eqref{eq:dot-085} \\
+$5.41/(20 e)$ & $(199/2000,\; 249/2500)$ & $< 0.10$ & Eq.~\eqref{eq:pos-010} \\
+$(\log(5.41/2))/20$ & $(497/10000,\; 249/5000)$ & $< 0.05$ & Eq.~\eqref{eq:avg2-005} \\
+$(\log(5.41/4))/20$ & $(3/200,\; 19/1250)$ & $< 0.0152$ & Eq.~\eqref{eq:avg4-00152} \\
+$\arcsin(0.20)$ & $(2013/10000,\; 1007/5000)$ & $\in (0.201, 0.202)$ & Prop.~\ref{prop:entropy}, \S\ref{sec:symmetrization} \\
+$\sin(3\pi/4 + 0.08)$ & $(6483/10000,\; 1621/2500)$ & $> 0.648$ & Prop.~\ref{prop:entropy} \\
+$H(0.509, 0.333, 0.158)$ & $(5007/5000,\; 626/625)$ & $> 622/625 > \log(5.41/2)$ & Prop.~\ref{prop:entropy} \\
+$0.968\cos(\arcsin(0.20) + 0.164)$ & $(9041/10000,\; 4521/5000)$ & $> 0.904 > 0.90$ & Eq.~\eqref{eq:coarse-NW} \\
+$\min_{x \ge 0}\bigl(2\log\cosh(0.911x) - 0.62x\bigr)$ & $(-119/1000,\; -59/500)$ & $> -0.12$ & Lemma~\ref{lem:sign-lock} \\
+$6 e^{-0.04}$ & $(1441/250,\; 1153/200)$ & $> 5.41$ & Lemma~\ref{lem:sign-lock} \\
+$0.911\tanh(0.911) - 0.029$ & $(6283/10000,\; 1571/2500)$ & $> 0.62 > 0$ & Lemma~\ref{lem:kw-kt} \\
+$4 e^{-0.029}\cosh(0.911)$ & $(1403/250,\; 2807/500)$ & $> 5.41$ & Lemma~\ref{lem:kw-kt} \\
+$-2 e^{-0.60} + 4(0.207)$ & $(-2697/10000,\; -337/1250)$ & $< -0.269 < 0$ & Lemma~\ref{lem:kw-kt} \\
+$\log\cosh(0.97 / 1.00025)$ & $(4109/10000,\; 411/1000)$ & $> 0.405$ & Theorem~\ref{thm:tilt} \\
+$c_{\mathrm{loss}}(k=20)$ in~\eqref{eq:loss-coeff} & $(1847/5000,\; 231/625)$ & $< 0.37$ & Theorem~\ref{thm:tilt} \\
+$2(21/20)^{-21}$ & $(717/1000,\; 359/500)$ & $> 0.71$ & Lemma~\ref{lem:kt-gt-1} \\
+$(4/20)\log(20/1.2)$ & $(281/500,\; 563/1000)$ & $< 0.57$ & Lemma~\ref{lem:kt-gt-1} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+{\raggedright
+\begin{thebibliography}{40}
+
+\bibitem{BBCGKS09}
+B.~Ballinger, G.~Blekherman, H.~Cohn, N.~Giansiracusa, E.~Kelly, and A.~Sch\"urmann.
+\newblock Experimental study of energy-minimizing point configurations on spheres.
+\newblock \emph{Experimental Mathematics}, 18(3):257--283, 2009.
+
+\bibitem{BHS14}
+A.~V. Bondarenko, D.~P. Hardin, and E.~B. Saff.
+\newblock Mesh ratios for best-packing and limits of minimal energy configurations.
+\newblock \emph{Acta Mathematica Hungarica}, 142(1):118--131, 2014, \texttt{arXiv:1212.6211}.
+
+\bibitem{BHS19}
+S.~V. Borodachov, D.~P. Hardin, and E.~B. Saff.
+\newblock \emph{Discrete Energy on Rectifiable Sets}.
+\newblock Springer Monographs in Mathematics, Springer, New York, 2019.
+
+\bibitem{Cohn10}
+H.~Cohn.
+\newblock Order and disorder in energy minimization.
+\newblock In \emph{Proceedings of the International Congress of Mathematicians (ICM 2010)}, Vol.~IV, pp.\ 2416--2443, Hindustan Book Agency / World Scientific, 2010, \texttt{arXiv:1003.3053}.
+
+\bibitem{CK07}
+H.~Cohn and A.~Kumar.
+\newblock Universally optimal distribution of points on spheres.
+\newblock \emph{Journal of the American Mathematical Society}, 20(1):99--148, 2007.
+
+\bibitem{CW12}
+H.~Cohn and J.~Woo.
+\newblock Three-point bounds for energy minimization.
+\newblock \emph{Journal of the American Mathematical Society}, 25(4):929--958, 2012, \texttt{arXiv:1103.0485}.
+
+\bibitem{Lean4}
+L.~de~Moura and S.~Ullrich.
+\newblock The Lean~4 theorem prover and programming language.
+\newblock In \emph{Automated Deduction -- CADE 28}, LNAI 12699, pp.\ 625--635, Springer, 2021.
+
+\bibitem{DLT02}
+P.~D. Dragnev, D.~A. Legg, and D.~W. Townsend.
+\newblock Discrete logarithmic energy on the sphere.
+\newblock \emph{Pacific Journal of Mathematics}, 207(2):345--358, 2002.
+
+\bibitem{Ferudun26}
+A.~Ferudun.
+\newblock Eventual square pyramid optimality for five-point Riesz energy.
+\newblock Preprint, October 14, 2026, \texttt{doi:10.5281/zenodo.23365473}.
+
+\bibitem{Hales17}
+T.~Hales, M.~Adams, G.~Bauer, T.~D. Dang, J.~Harrison, L.~T. Hoang, C.~Kaliszyk, V.~Magron, S.~McLaughlin, T.~T. Nguyen, Q.~T. Nguyen, T.~Nipkow, S.~Obua, J.~Pleso, J.~Rute, A.~Solovyev, T.~H.~A. Ta, N.~T. Tran, T.~D. Trieu, J.~Urban, K.~Vu, and R.~Zumkeller.
+\newblock A formal proof of the Kepler conjecture.
+\newblock \emph{Forum of Mathematics, Pi}, 5:e2, 2017.
+
+\bibitem{HW04}
+E.~Hansen and G.~W. Walster.
+\newblock \emph{Global Optimization Using Interval Analysis}, 2nd ed.
+\newblock Marcel Dekker, New York, 2004.
+
+\bibitem{HS11}
+X.~Hou and J.~Shao.
+\newblock Spherical distribution of 5 points with maximal distance sum.
+\newblock \emph{Discrete \& Computational Geometry}, 46(1):156--174, 2011, \texttt{arXiv:0906.0937}.
+
+\bibitem{Johansson17}
+F.~Johansson.
+\newblock Arb: efficient arbitrary-precision midpoint-radius interval arithmetic.
+\newblock \emph{IEEE Transactions on Computers}, 66(8):1281--1292, 2017.
+
+\bibitem{KLT26}
+L.~Kryvonos, L.~Liehr, and M.~A. Taylor.
+\newblock Energy minimization for eight points on the sphere.
+\newblock Preprint, \texttt{arXiv:2609.22077} (v1 September 18, 2026; v2 November 27, 2026).
+
+\bibitem{Melquiond16}
+\'E.~Martin-Dorel and G.~Melquiond.
+\newblock Proving tight bounds on univariate expressions with elementary functions in Coq.
+\newblock \emph{Journal of Automated Reasoning}, 57(3):187--217, 2016.
+
+\bibitem{Melnyk77}
+T.~W. Melnyk, O.~Knop, and W.~R. Smith.
+\newblock Extremal arrangements of points and unit charges on a sphere: equilibrium configurations revisited.
+\newblock \emph{Canadian Journal of Chemistry}, 55(10):1745--1761, 1977.
+
+\bibitem{Moore66}
+R.~E. Moore.
+\newblock \emph{Interval Analysis}.
+\newblock Prentice-Hall, Englewood Cliffs, NJ, 1966.
+
+\bibitem{MKC09}
+R.~E. Moore, R.~B. Kearfott, and M.~J. Cloud.
+\newblock \emph{Introduction to Interval Analysis}.
+\newblock SIAM, Philadelphia, 2009.
+
+\bibitem{Neumaier90}
+A.~Neumaier.
+\newblock \emph{Interval Methods for Systems of Equations}.
+\newblock Encyclopedia of Mathematics and its Applications, Cambridge University Press, 1990.
+
+\bibitem{RSZ94}
+E.~A. Rakhmanov, E.~B. Saff, and Y.~M. Zhou.
+\newblock Minimal discrete energy on the sphere.
+\newblock \emph{Mathematical Research Letters}, 1(6):647--662, 1994.
+
+\bibitem{SK97}
+E.~B. Saff and A.~B.~J. Kuijlaars.
+\newblock Distributing many points on a sphere.
+\newblock \emph{The Mathematical Intelligencer}, 19(1):5--11, 1997.
+
+\bibitem{SvdW51}
+K.~Sch\"utte and B.~L. van der Waerden.
+\newblock Auf welcher Kugel haben 5, 6, 7, 8 oder 9 Punkte mit Mindestabstand Eins Platz?
+\newblock \emph{Mathematische Annalen}, 123:96--124, 1951.
+
+\bibitem{Schwartz13}
+R.~E. Schwartz.
+\newblock The five-electron case of Thomson's problem.
+\newblock \emph{Experimental Mathematics}, 22(2):157--186, 2013, \texttt{arXiv:1001.3702}.
+
+\bibitem{Schwartz16a}
+R.~E. Schwartz.
+\newblock The triangular bi-pyramid minimizes a range of power law potentials.
+\newblock Preprint, \texttt{arXiv:1512.04628} (v3, August 2016).
+
+\bibitem{Schwartz16b}
+R.~E. Schwartz.
+\newblock The phase transition in five-point energy minimization.
+\newblock Preprint, \texttt{arXiv:1610.03303} (v3, November 2016).
+
+\bibitem{Schwartz20}
+R.~E. Schwartz.
+\newblock Five point energy minimization: a synopsis.
+\newblock \emph{Constructive Approximation}, 51:537--564, 2020.
+
+\bibitem{Schwartz24}
+R.~E. Schwartz.
+\newblock Five point energy minimization 2: Big calculation.
+\newblock Companion preprint (author's web archive), November 2024.
+
+\bibitem{Schwartz24Sym}
+R.~E. Schwartz.
+\newblock Five point energy minimization 5: Symmetrization.
+\newblock Companion preprint (author's web archive), November 2024; incorporated in \S3.4 and \S6 of~\cite{Schwartz26}.
+
+\bibitem{Schwartz26}
+R.~E. Schwartz.
+\newblock Divide and conquer: a distributed approach to five point energy minimization.
+\newblock Preprint, \texttt{arXiv:2301.05090} (v1 January 2023; v4 September 28, 2026).
+
+\bibitem{SolovyevHales13}
+A.~Solovyev and T.~C. Hales.
+\newblock Formal verification of nonlinear inequalities with Taylor interval approximations.
+\newblock In \emph{NASA Formal Methods (NFM 2013)}, LNCS 7871, pp.\ 383--397, Springer, 2013.
+
+\bibitem{Stavrianos26}
+J.~Stavrianos.
+\newblock \emph{thomson-n5-lean}: Lean~4 formal proof that the triangular bipyramid is the unique minimiser of the Thomson problem for $N = 5$.
+\newblock GitHub repository, December 2, 2026, \url{https://github.com/vatsj/thomson-n5-lean}.
+
+\bibitem{Tammes30}
+P.~M.~L. Tammes.
+\newblock On the origin of number and arrangement of the places of exit on the surface of pollen-grains.
+\newblock \emph{Recueil des Travaux Botaniques N\'eerlandais}, 27:1--84, 1930.
+
+\bibitem{Thomson04}
+J.~J. Thomson.
+\newblock On the structure of the atom: an investigation of the stability and periods of oscillation of a number of corpuscles arranged at equal intervals around the circumference of a circle with application of the results to the theory of atomic structure.
+\newblock \emph{Philosophical Magazine}, Series~6, 7(39):237--265, 1904.
+
+\bibitem{Tumanov13}
+A.~Tumanov.
+\newblock Minimal biquadratic energy of 5 particles on 2-sphere.
+\newblock \emph{Indiana University Mathematics Journal}, 62(6):1717--1731, 2013, \texttt{arXiv:1208.5044}.
+
+\bibitem{Whyte52}
+L.~L. Whyte.
+\newblock Unique arrangements of points on a sphere.
+\newblock \emph{The American Mathematical Monthly}, 59(9):606--611, 1952.
+
+\bibitem{Zarco26}
+A.~Zarco.
+\newblock Five points on the sphere: exact three-point certificates for the Riesz energies $s = 1, \dots, 6$, and Lean formalisations for $s = 1$ (Coulomb) and $s = 2$.
+\newblock GitHub repository and Zenodo archive, October 4, 2026, \url{https://github.com/alejandrozarco/five-points-riesz}, \texttt{doi:10.5281/zenodo.23125753}.
+
+\bibitem{Zhang26}
+Q.~Zhang.
+\newblock Energy minimization for five points on the sphere.
+\newblock Preprint, \texttt{hexagon:2612.00111v1} (Nov.\ 30 / Dec.\ 1, 2026), \url{https://hexagonmath.org/2612.00111v1}, \texttt{doi:10.5281/zenodo.24683307}.
+
+\end{thebibliography}
+}
+
+\end{document}

@@ -1,0 +1,7 @@
+Edge-case guards (sqrt(0), inf, 0*inf, inf-inf, inf^0, pick_mid, NaN fmin/fmax, reversed): PASS (20/20)
+1-ULP outward-rounding & fesetround barrier guards (+, -, *, /, sqrt, exp, log): PASS (8/8)
+Generated 10,000 elementary tests + 10,000 8D box tests.
+Generated 2,000 v4 box Hessian + midpoint dg/dk + U_fp Arb check records (160,000 scalar checks).
+Elementary Arb 200-bit check: 10000 x 4 = 40000 tests, VIOLATIONS=0, max_width_ulps={'log': 11, 'exp': 9, 'pow': 790, 'sqrt': 2}
+8D Box Arb 200-bit check: 10000 boxes x 2 = 20000 scalar checks (0 skipped), VIOLATIONS=0
+v4 box Hessian + d/dk grad + k-centered grad + U_fp Arb 200-bit AD check: 2000 x 80 = 160000 scalar checks (0 skipped), VIOLATIONS=0 [box_FG=0, box_H=0, dg_dk=0, g_enc=0, mid_H=0, U_fp=0]

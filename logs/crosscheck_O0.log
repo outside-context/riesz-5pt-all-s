@@ -1,0 +1,8 @@
+# Unoptimized -O0 cross-check (GCC 15.3.0: -O0 -std=c++17 -frounding-math -fno-fast-math -ffp-contract=off)
+# Zero optimizer instruction reordering/hoisting across fesetround(FE_UPWARD) barriers.
+Edge-case guards (sqrt(0), inf, 0*inf, inf-inf, inf^0, pick_mid, NaN fmin/fmax, reversed): PASS (20/20)
+1-ULP outward-rounding & fesetround barrier guards (+, -, *, /, sqrt, exp, log): PASS (8/8)
+Generated 10,000 elementary tests + 10,000 8D box tests.
+Joint 8D v4 Continuous-s 5-Point Riesz Prover (FE_UPWARD, zero heuristic padding)
+=== Joint 8D v4 [s=15.048828125, 16.000000000] (ds=0.951172) | Tube=256 tiles (min_gersh=0.0502 [hex=0x1.9ad2080b41e6p-5], dk in [1.86e-03,1.86e-03], 0.328s) | dmin2=1.611372 rmax=1.217521 ===
+RESULT [15.048828125, 16.000000000] | OPEN=0 | leaves=7011756 (sym=989105 nat=383100 dk=16 grd=1644316 gcf=1820729 pgcf=207533 trap=1966246 bas=711) | splits(x=6626699, k=385056) | maxd=120 | 112.42s

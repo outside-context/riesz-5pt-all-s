@@ -1,0 +1,6 @@
+Joint 8D v4 Continuous-s 5-Point Riesz Prover (FE_UPWARD, zero heuristic padding)
+=== Joint 8D v4 [s=40.000000000, 50.000000000] (ds=10.000000) | Tube=62 tiles (min_gersh=0.0506 [hex=0x1.9de8e95cbd61p-5], dk in [7.82e-02,1.57e-01], 0.013s) | dmin2=1.836048 rmax=1.085631 ===
+RESULT [40.000000000, 50.000000000] | OPEN=0 | leaves=24289818 (sym=2566036 nat=2166010 dk=1115 grd=7623402 gcf=3705415 pgcf=313805 trap=7913859 bas=176) | splits(x=22001471, k=2288346) | maxd=104 | 65.09s
+Joint 8D v4 Continuous-s 5-Point Riesz Prover (FE_UPWARD, zero heuristic padding)
+=== Joint 8D v4 [s=50.000000000, 60.000000000] (ds=10.000000) | Tube=32 tiles (min_gersh=0.0520 [hex=0x1.a9722de2f24bp-5], dk in [1.57e-01,1.57e-01], 0.008s) | dmin2=1.870028 rmax=1.067242 ===
+RESULT [50.000000000, 60.000000000] | OPEN=0 | leaves=21708852 (sym=2459746 nat=2239610 dk=226 grd=6599324 gcf=2662542 pgcf=155622 trap=7591703 bas=79) | splits(x=20640487, k=1068364) | maxd=99 | 57.00s

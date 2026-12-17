@@ -1,0 +1,73 @@
+AUDIT PASS: RieszContinuousS.RigorousExpLog.fSqrt_sound -> [propext, Classical.choice, Quot.sound]
+AUDIT PASS: RieszContinuousS.RigorousExpLog.fExp_sound -> [propext, Classical.choice, Quot.sound]
+AUDIT PASS: RieszContinuousS.RigorousExpLog.fLogPos_sound -> [propext, Classical.choice, Quot.sound]
+AUDIT PASS: RieszContinuousS.RigorousExpLog.fRpowSharp_sound -> [propext, Classical.choice, Quot.sound]
+AUDIT PASS: RieszContinuousS.ContinuousEnergy.exists_unique_qStar -> [propext, Classical.choice, Quot.sound]
+AUDIT PASS: RieszContinuousS.ContinuousEnergy.gradFk_7_fpCP_zero -> [propext, Classical.choice, Quot.sound]
+AUDIT PASS: RieszContinuousS.ContinuousEnergy.hessFk_W_sound -> [propext, Classical.choice, Quot.sound]
+AUDIT PASS: RieszContinuousS.ContinuousEnergy.riesz_continuous_s_tube_tile_unique -> [propext, Classical.choice, Quot.sound]
+AUDIT PASS: RieszContinuousS.TubeShard0.tile_000_ok -> [propext]
+AUDIT PASS: RieszContinuousS.TubeShard31.tile_255_ok -> [propext]
+AUDIT PASS: RieszContinuousS.TubeCert15To16.riesz_continuous_s_15_25_512_to_16_inner_tube_ball_unique -> [propext, Classical.choice, Quot.sound]
+AUDIT PASS: RieszContinuousS.TubeCert15To16.riesz_continuous_s_15_25_512_to_16_inner_tube_unique -> [propext, Classical.choice, Quot.sound]
+AUDIT PASS: RieszContinuousS.TubeCert15To16.nonColliding7_lift7ToSphere_onSphere_and_pairwise_ne -> [propext, Classical.choice, Quot.sound]
+AUDIT PASS: RieszContinuousS.TubeCert15To16.fpCP_lifted_congruent_squarePyramid -> [propext, Classical.choice, Quot.sound]
+AUDIT PASS: RieszContinuousS.OuterCertProto.FkStereo7_fpCP_eq -> [propext, Classical.choice, Quot.sound]
+AUDIT PASS: RieszContinuousS.OuterCertProto.outerLeaf_sound -> [propext, Classical.choice, Quot.sound]
+AUDIT PASS: RieszContinuousS.OuterCertProto.leaf00_ok -> [propext, Classical.choice, Quot.sound]
+AUDIT PASS: RieszContinuousS.OuterCertProto.leaf31_ok -> [propext, Classical.choice, Quot.sound]
+AUDIT PASS: RieszContinuousS.OuterCertProto.outer_proto_32_all_sound -> [propext, Classical.choice, Quot.sound]
+AUDIT PASS: RieszContinuousS.FastSoundCont.checkNatCont_sound -> [propext, Classical.choice, Quot.sound]
+AUDIT PASS: RieszContinuousS.FastSoundCont.checkGrad1Cont_sound -> [propext, Classical.choice, Quot.sound]
+AUDIT PASS: RieszContinuousS.FastSoundCont.bench32_all_continuous_s_eliminated -> [propext, Classical.choice, Quot.sound]
+AUDIT PASS: RieszContinuousS.HalfLine40Scalar.Uk_strictAnti -> [propext, Classical.choice, Quot.sound]
+AUDIT PASS: RieszContinuousS.HalfLine40Scalar.Mk_unique_min -> [propext, Classical.choice, Quot.sound]
+AUDIT PASS: RieszContinuousS.HalfLine40Geom.squarePyramid_onSphere -> [propext, Classical.choice, Quot.sound]
+AUDIT PASS: RieszContinuousS.HalfLine40Geom.squarePyramid_pairwise_ne -> [propext, Classical.choice, Quot.sound]
+AUDIT PASS: RieszContinuousS.HalfLine40Geom.min_pair_t_lt_016 -> [propext, Classical.choice, Quot.sound]
+AUDIT PASS: RieszContinuousS.HalfLine40Geom.largest_gap_sin_d_lt_020 -> [propext, Classical.choice, Quot.sound]
+AUDIT PASS: RieszContinuousS.HalfLine40.halfline_40_master -> [propext, Classical.choice, Quot.sound]
+AUDIT PASS: RieszContinuousS.HalfLine40.riesz_S2_halfline_40_to_infty_optimal -> [propext, Classical.choice, Quot.sound]
+AUDIT PASS: RieszContinuousS.HalfLine40.riesz_S2_halfline_40_to_infty_unique -> [propext, Classical.choice, Quot.sound]
+AUDIT PASS: RieszContinuousS.HalfLine40.FkSphere_eq_two_rpow_mul_rieszEnergy -> [propext, Classical.choice, Quot.sound]
+AUDIT PASS: RieszContinuousS.HalfLine40.isOrtho3_add -> [propext, Classical.choice, Quot.sound]
+AUDIT PASS: RieszContinuousS.HalfLine40.isOrtho3_smul -> [propext, Classical.choice, Quot.sound]
+AUDIT PASS: RieszContinuousS.HalfLine40.isOrtho3_has_inverse -> [propext, Classical.choice, Quot.sound]
+AUDIT PASS: RieszContinuousS.HalfLine40.isOrtho3_bijective -> [propext, Classical.choice, Quot.sound]
+AUDIT PASS: RieszContinuousS.HalfLine40.riesz_S2_halfline_40_to_infty_unscaled_optimal -> [propext, Classical.choice, Quot.sound]
+AUDIT PASS: RieszContinuousS.HalfLine40.riesz_S2_halfline_40_to_infty_unscaled_unique -> [propext, Classical.choice, Quot.sound]
+ALL 38 HEADLINE THEOREMS PASSED STANDARD-AXIOM KERNEL AUDIT!
+info: RieszContinuousS/Audit.lean:75:0: 'RieszContinuousS.TubeCert15To16.riesz_continuous_s_15_25_512_to_16_inner_tube_ball_unique' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+info: RieszContinuousS/Audit.lean:76:0: 'RieszContinuousS.TubeCert15To16.riesz_continuous_s_15_25_512_to_16_inner_tube_unique' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+info: RieszContinuousS/Audit.lean:77:0: 'RieszContinuousS.TubeCert15To16.nonColliding7_lift7ToSphere_onSphere_and_pairwise_ne' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+info: RieszContinuousS/Audit.lean:78:0: 'RieszContinuousS.TubeCert15To16.fpCP_lifted_congruent_squarePyramid' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+info: RieszContinuousS/Audit.lean:79:0: 'RieszContinuousS.FastSoundCont.checkNatCont_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: RieszContinuousS/Audit.lean:80:0: 'RieszContinuousS.FastSoundCont.checkGrad1Cont_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: RieszContinuousS/Audit.lean:81:0: 'RieszContinuousS.FastSoundCont.bench32_all_continuous_s_eliminated' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+info: RieszContinuousS/Audit.lean:82:0: 'RieszContinuousS.HalfLine40Scalar.Uk_strictAnti' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: RieszContinuousS/Audit.lean:83:0: 'RieszContinuousS.HalfLine40Scalar.Mk_unique_min' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: RieszContinuousS/Audit.lean:84:0: 'RieszContinuousS.HalfLine40Geom.largest_gap_sin_d_lt_020' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: RieszContinuousS/Audit.lean:85:0: 'RieszContinuousS.HalfLine40.riesz_S2_halfline_40_to_infty_optimal' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+info: RieszContinuousS/Audit.lean:86:0: 'RieszContinuousS.HalfLine40.riesz_S2_halfline_40_to_infty_unique' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+info: RieszContinuousS/Audit.lean:87:0: 'RieszContinuousS.HalfLine40.isOrtho3_bijective' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: RieszContinuousS/Audit.lean:88:0: 'RieszContinuousS.HalfLine40.riesz_S2_halfline_40_to_infty_unscaled_optimal' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+info: RieszContinuousS/Audit.lean:89:0: 'RieszContinuousS.HalfLine40.riesz_S2_halfline_40_to_infty_unscaled_unique' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+Build completed successfully (4865 jobs).
