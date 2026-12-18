@@ -1,36 +1,51 @@
 {
   "schema_version": "1.0",
-  "bundle": "riesz-5pt-all-s-v4",
-  "title": "Square-Pyramid Optimality for the Five-Point Riesz Energy on the Two-Sphere for All Exponents s >= 15 + 25/512",
+  "bundle": "riesz-5pt-all-s-v5",
+  "title": "Square-Pyramid Optimality for the Five-Point Riesz Energy on the Two-Sphere for All Exponents s >= 15 + 25/512: Formalized Analytic Tail and Computer-Assisted Bridge",
   "author": "Whetstone Math",
   "contact": "whetstone@outside-context.dev",
   "date": "2026-12",
-  "file_count": 76,
+  "file_count": 82,
   "files": [
     {
       "path": "BUILD_RECEIPT.log",
-      "bytes": 3583,
-      "sha256": "cc72f3e04d456efc37d80b8adecf656e418ab7a66d1fcd8a3153431ad4dfb1a7"
+      "bytes": 5147,
+      "sha256": "35bda02f0c87c66657669c823166b9d1ad5c12ff815aa65956a1de013e9f02ab"
+    },
+    {
+      "path": "LICENSE",
+      "bytes": 1071,
+      "sha256": "4951995b4467224c11bade2f4159f5fb3b102254ea2db810830410a7f0e1a1ec"
     },
     {
       "path": "README.md",
-      "bytes": 6129,
-      "sha256": "6ed0c4252d47aa76400df3b483e873b25caefe466e59c4ea1a4e6e3b54a5a8b1"
+      "bytes": 6969,
+      "sha256": "0abdc70b604fd52dcf363cdc36d3b03cd6b66470e6c6b7202f1ac557dac7ebe7"
     },
     {
       "path": "THEOREM_MAP.json",
-      "bytes": 10533,
-      "sha256": "11de6daa40831c177c7db1ddc7e6a7a88780c551e7e7437c8576f6bc11f7e82d"
+      "bytes": 11155,
+      "sha256": "d82a1206d5d0ad6d61f5e40d9529f8b20ff14bba836f2f99c6e2373c67b280e7"
+    },
+    {
+      "path": "assets/overview.png",
+      "bytes": 133040,
+      "sha256": "e12bb527e442112fd571fdf17c1512beea1f6d7138a73bb524fa3f632076fd1c"
     },
     {
       "path": "cpp/Makefile",
-      "bytes": 912,
-      "sha256": "cbea2c990a3934d49bee995c86ab88a8c5c8705905ac16015258314fddf9dcdd"
+      "bytes": 1006,
+      "sha256": "4c62ea303a19c1caa554087b288a58f7b93cfe99ce0462030bd0016591d9ec89"
     },
     {
       "path": "cpp/joint8d_riesz.cpp",
-      "bytes": 35186,
-      "sha256": "3685a42864f5efd4846cbfda7fee4078820c9535ca098ccb84be93ffb8f3958b"
+      "bytes": 42530,
+      "sha256": "2360a8acb6115e9a69c78974e32c27771e17e97a265a95a658a29acf4786f841"
+    },
+    {
+      "path": "cpp/replay_15_to_16_arb.py",
+      "bytes": 50331,
+      "sha256": "d8ffcfbb7d0fadb95b752d70548d360324763bd344f581fb1cc1a8655ef86a39"
     },
     {
       "path": "cpp/riesz_eval.hpp",
@@ -313,9 +328,24 @@
       "sha256": "c5a9836ad4fc9fd4e7817d82536452d04740cc694d1b9946619f93930195632d"
     },
     {
+      "path": "logs/arb_replay_15_to_16.log",
+      "bytes": 661,
+      "sha256": "27e479e578eb382005ed56ff1359adc3283bc95a4aaa6393309d09b658f4f3f4"
+    },
+    {
+      "path": "logs/cert_15_to_16_arb.txt",
+      "bytes": 19728519,
+      "sha256": "ca4ea79dd11e6be34936b247861f76a986d60505334d93b04c33df3038a69b5d"
+    },
+    {
       "path": "logs/crosscheck_O0.log",
       "bytes": 924,
       "sha256": "0e8bc39b4ff22eb0a4e1bf8a1a3d3fcc1973eee64c109b43e2677cf3bb152196"
+    },
+    {
+      "path": "logs/crosscheck_clang22.log",
+      "bytes": 5392,
+      "sha256": "6907df6dc9343b914dc226a0b2abbe76ea47cb4c59ed129f79e84b8e7e64f15f"
     },
     {
       "path": "logs/interval_15_to_16.log",
@@ -335,7 +365,7 @@
     {
       "path": "logs/lean_clean_audit.log",
       "bytes": 6755,
-      "sha256": "252cdbc2fe67f886be1b8ac9fa1ff81915ab96ab426e88682e3359025c357cd8"
+      "sha256": "93583911454206ee58ff2b6cad7834f1e500390e900df93e3bad39a0277fa7a1"
     },
     {
       "path": "make_figs.py",
@@ -364,28 +394,28 @@
     },
     {
       "path": "paper/main.pdf",
-      "bytes": 937116,
-      "sha256": "d27208187672f9da457397f29ba76e29f2754c5f9a8fcf82236f27a3b7a4733e"
+      "bytes": 956723,
+      "sha256": "6ec3243532e38148112703c105f094c0e54ee0a3fcfcc44f2a704d98b448322b"
     },
     {
       "path": "paper/main.tex",
-      "bytes": 131118,
-      "sha256": "8e1bf14327914f88a9f1158f130a7c327e66b4e7f7375ee8714b26eccc9470b2"
+      "bytes": 142196,
+      "sha256": "12d507d68b248afe9c6344ae1a5404b5dd313dfd5d3706c52a61052ed70d3a4f"
     },
     {
       "path": "test_verify_negative.py",
-      "bytes": 7667,
-      "sha256": "636e5fa13df577c8e988a0b40a0a7102320a75bf8c697e4e0a91afb65e599177"
+      "bytes": 8840,
+      "sha256": "9fdb172a930a86e58d452b37ff7737e4ab4a4537f947dc5f005522fcf7eabbc4"
     },
     {
       "path": "verify.py",
-      "bytes": 25643,
-      "sha256": "be5be9e4bc7ed104eae1ae1cbc204a0cdd993fc35ccec44d26fd65f8f216f003"
+      "bytes": 34478,
+      "sha256": "a2b33a91f70bee840b4d8fb96bb9f36e98b83996c4e9c3ed6892ba0999e77b24"
     },
     {
       "path": "verify_results.json",
-      "bytes": 2558,
-      "sha256": "17da92f786429acaedfb12cde523d65fc9348d88491a42282ed6418dec677b3d"
+      "bytes": 3765,
+      "sha256": "3c73da8509482d20cd5ec0fbddefc7ecd9c77f909ea8685e86c1ee695a24c5a8"
     }
   ]
 }

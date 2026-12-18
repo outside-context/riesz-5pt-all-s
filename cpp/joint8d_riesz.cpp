@@ -24,7 +24,10 @@
 #include <cstring>
 #include <ctime>
 #include <mutex>
+#include <thread>
+#ifdef _OPENMP
 #include <omp.h>
+#endif
 #include <vector>
 
 static double now_sec() {
@@ -321,6 +324,8 @@ struct Box8 {
   Iv k;
   int tile_lo, tile_hi;
   int depth;
+  uint64_t node_id = 0;
+  uint8_t qmask = 0;
 };
 
 struct GlobalCtx {
@@ -506,8 +511,15 @@ struct Stats {
   uint64_t total_leaves() const { return sym + nat + dk + grd + gcf + pgcf + trap + bas; }
 };
 
+static bool box_hits_q(const Iv b[7], const double q_lo[7], const double q_hi[7]) {
+  for (int d = 0; d < 7; d++) {
+    if (b[d].hi < q_lo[d] || b[d].lo > q_hi[d]) return false;
+  }
+  return true;
+}
+
 static bool run_joint8d(double s_lo, double s_hi, uint64_t leaf_cap, bool disable_basin = false,
-                        Stats *stats_out = nullptr) {
+                        Stats *stats_out = nullptr, const char *cert_path = nullptr) {
   double t0 = now_sec();
   require_fe_upward();
   double k_min = 0.5 * s_lo;
@@ -545,6 +557,38 @@ static bool run_joint8d(double s_lo, double s_hi, uint64_t leaf_cap, bool disabl
   }
   double xmax = xmax_iv.hi;
 
+  FILE *cert_fp = nullptr;
+  std::mutex cert_mtx;
+  std::atomic<uint64_t> next_node_id{1};
+  /* Exact TBP canonical neighborhood boxes Q1, Q2 (radius 0.003 in each coordinate around v_TBP^(1), v_TBP^(2)) */
+  const double s3_half = 0.86602540378443864676;
+  const double inv_s3 = 0.57735026918962576451;
+  const double rad_q = 0.003;
+  const double q1_lo[7] = {1.0, -0.5 - rad_q, -s3_half - rad_q, -rad_q, -rad_q, -0.5 - rad_q, s3_half - rad_q};
+  const double q1_hi[7] = {1.0 + rad_q, -0.5 + rad_q, -s3_half + rad_q, rad_q, rad_q, -0.5 + rad_q, s3_half + rad_q};
+  const double q2_lo[7] = {1.0, -rad_q, -inv_s3 - rad_q, -1.0 - rad_q, -rad_q, -rad_q, inv_s3 - rad_q};
+  const double q2_hi[7] = {1.0 + rad_q, rad_q, -inv_s3 + rad_q, -1.0 + rad_q, rad_q, rad_q, inv_s3 + rad_q};
+  if (cert_path) {
+    cert_fp = std::fopen(cert_path, "w");
+    if (!cert_fp) {
+      fprintf(stderr, "FATAL: failed to open cert output %s\n", cert_path);
+      return false;
+    }
+    fprintf(cert_fp, "SETUP %a %a %a %a %a %a %a %a %a %zu\n",
+            s_lo, s_hi, k_min, k_max, G.dmin2, G.rmax, xmax, q_global, U_global.hi, G.tiles.size());
+    fprintf(cert_fp, "QBOX 1");
+    for (int d = 0; d < 7; d++) fprintf(cert_fp, " %a %a", q1_lo[d], q1_hi[d]);
+    fprintf(cert_fp, "\nQBOX 2");
+    for (int d = 0; d < 7; d++) fprintf(cert_fp, " %a %a", q2_lo[d], q2_hi[d]);
+    fprintf(cert_fp, "\n");
+    for (size_t i = 0; i < G.tiles.size(); i++) {
+      const TubeTile &t = G.tiles[i];
+      fprintf(cert_fp, "TILE %zu %a %a %a %a %a", i, t.k_lo, t.k_hi, t.q_lo, t.q_hi, t.min_gersh);
+      for (int d = 0; d < 7; d++) fprintf(cert_fp, " %a %a", t.box[d].lo, t.box[d].hi);
+      fprintf(cert_fp, "\n");
+    }
+  }
+
   printf("=== Joint 8D v4 [s=%.9f, %.9f] (ds=%.6f) | Tube=%zu tiles (min_gersh=%.4f [hex=%a], dk in [%.2e,%.2e], %.3fs) | dmin2=%.6f rmax=%.6f ===\n",
          s_lo, s_hi, s_hi - s_lo, G.tiles.size(), min_gersh_all, min_gersh_all, min_tile_dk, max_tile_dk, t_tube, G.dmin2, G.rmax);
   fflush(stdout);
@@ -559,7 +603,8 @@ static bool run_joint8d(double s_lo, double s_hi, uint64_t leaf_cap, bool disabl
   root.tile_hi = (int)G.tiles.size() - 1;
   root.depth = 0;
 
-  auto proc = [&](Box8 &cur, int &sd, double &split_val) -> int {
+  auto proc = [&](Box8 &cur, int &sd, double &split_val, double *margin_out = nullptr) -> int {
+    if (margin_out) *margin_out = 1e300;
     Iv *b = cur.b;
     if (!sym_clip_c(b, G.dmin2)) return 0;
 
@@ -578,7 +623,10 @@ static bool run_joint8d(double s_lo, double s_hi, uint64_t leaf_cap, bool disabl
 
     Iv nat;
     eval_F_only(b, cur.k, nat);
-    if (!iv_invalid(nat) && !iv_invalid(U_loc) && nat.lo > U_loc.hi) return 1;
+    if (!iv_invalid(nat) && !iv_invalid(U_loc) && nat.lo > U_loc.hi) {
+      if (margin_out) *margin_out = -((-nat.lo) + U_loc.hi);
+      return 1;
+    }
 
     sd = 0;
     double bw = -1.0;
@@ -592,14 +640,23 @@ static bool run_joint8d(double s_lo, double s_hi, uint64_t leaf_cap, bool disabl
       if (!iv_invalid(nat) && !iv_invalid(U_loc) && nat.lo > U_loc.hi - 0.6) {
         double dummy = 0.0;
         double dlb = delta_lb_k_8d(b, cur.k, q_lo_ref, q_mid, q_hi_ref, dummy);
-        if (!std::isnan(dlb) && dlb > 0.0) return 2;
+        if (!std::isnan(dlb) && dlb > 0.0) {
+          if (margin_out) *margin_out = dlb;
+          return 2;
+        }
       }
 
       Iv valB, gB[7], HB[7][7];
       eval_vgh_c(b, cur.k, valB, gB, HB);
-      if (!iv_invalid(valB) && !iv_invalid(U_loc) && valB.lo > U_loc.hi) return 1;
+      if (!iv_invalid(valB) && !iv_invalid(U_loc) && valB.lo > U_loc.hi) {
+        if (margin_out) *margin_out = -((-valB.lo) + U_loc.hi);
+        return 1;
+      }
       for (int d = 0; d < 7; d++) {
-        if (!iv_invalid(gB[d]) && (gB[d].lo > 0.0 || gB[d].hi < 0.0)) return 3;
+        if (!iv_invalid(gB[d]) && (gB[d].lo > 0.0 || gB[d].hi < 0.0)) {
+          if (margin_out) *margin_out = (gB[d].lo > 0.0) ? gB[d].lo : -gB[d].hi;
+          return 3;
+        }
       }
 
       double m_pt[7], rad[7];
@@ -637,7 +694,10 @@ static bool run_joint8d(double s_lo, double s_hi, uint64_t leaf_cap, bool disabl
             x_rad += iv_fmax_nan(std::fabs(hdev.lo), std::fabs(hdev.hi));
           }
         }
-        if (!iv_invalid(gc) && (gc.lo > 0.0 || gc.hi < 0.0)) return 4;
+        if (!iv_invalid(gc) && (gc.lo > 0.0 || gc.hi < 0.0)) {
+          if (margin_out) *margin_out = (gc.lo > 0.0) ? gc.lo : -gc.hi;
+          return 4;
+        }
         if (row_fin) {
           double gm_mid = 0.5 * (g_pt[i].lo + g_pt[i].hi);
           double kw = dk_term.hi - dk_term.lo;
@@ -674,7 +734,10 @@ static bool run_joint8d(double s_lo, double s_hi, uint64_t leaf_cap, bool disabl
               cg = iv_add(cg, term);
               x_r += iv_fmax_nan(std::fabs(term.lo), std::fabs(term.hi));
             }
-            if (!iv_invalid(cg) && (cg.lo > 0.0 || cg.hi < 0.0)) return 5;
+            if (!iv_invalid(cg) && (cg.lo > 0.0 || cg.hi < 0.0)) {
+              if (margin_out) *margin_out = (cg.lo > 0.0) ? cg.lo : -cg.hi;
+              return 5;
+            }
             if (!iv_invalid(cg_pt) && !iv_invalid(c_dk) && std::isfinite(x_r)) {
               double pt_mag = std::fabs(0.5 * (cg_pt.lo + cg_pt.hi));
               if (pt_mag > x_r && (c_dk.hi - c_dk.lo) > 0.0) oracle_PGCF = true;
@@ -707,7 +770,10 @@ static bool run_joint8d(double s_lo, double s_hi, uint64_t leaf_cap, bool disabl
         double dmid_lb = delta_lb_k_8d(mid, cur.k, q_lo_ref, q_mid, q_hi_ref, d_at_kmid);
         if (!std::isnan(dmid_lb) && std::isfinite(rem)) {
           Iv trap_d = iv_sub(iv_add(iv_c(dmid_lb), iv_scale(0.5, lin)), {-rem, rem});
-          if (!iv_invalid(trap_d) && trap_d.lo > 0.0) return 6;
+          if (!iv_invalid(trap_d) && trap_d.lo > 0.0) {
+            if (margin_out) *margin_out = trap_d.lo;
+            return 6;
+          }
         }
         if (std::isfinite(d_at_kmid) && !iv_invalid(lin) && std::isfinite(rem)) {
           double lin_err = 0.5 * iv_fmax_nan(std::fabs(lin.lo), std::fabs(lin.hi));
@@ -795,15 +861,91 @@ static bool run_joint8d(double s_lo, double s_hi, uint64_t leaf_cap, bool disabl
     }
   };
 
+  auto compute_qmask = [&](const Iv b[7]) -> uint8_t {
+    uint8_t m = 0;
+    if (box_hits_q(b, q1_lo, q1_hi)) m |= 1u;
+    if (box_hits_q(b, q2_lo, q2_hi)) m |= 2u;
+    return m;
+  };
+
+  auto box_hash = [&](const Iv pre_b[7], Iv k_iv) -> uint64_t {
+    uint64_t h = 0x9e3779b97f4a7c15ULL;
+    auto mix = [&](double x) {
+      uint64_t u = 0;
+      std::memcpy(&u, &x, sizeof(u));
+      u ^= h;
+      u = (u ^ (u >> 30)) * 0xbf58476d1ce4e5b9ULL;
+      u = (u ^ (u >> 27)) * 0x94d049bb133111ebULL;
+      h = u ^ (u >> 31);
+    };
+    for (int d = 0; d < 7; d++) { mix(pre_b[d].lo); mix(pre_b[d].hi); }
+    mix(k_iv.lo); mix(k_iv.hi);
+    return h;
+  };
+
+  auto emit_tree_leaf = [&](const Iv pre_b[7], const Box8 &cur, int r, double margin) {
+    if (!cert_fp) return;
+    bool is_tree = (cur.qmask != 0);
+    const char *gtag = nullptr;
+    if (r == 7) gtag = "bas";
+    else if (r == 2) gtag = "dk";
+    else if (r == 6 && margin < 5.0e-6) gtag = "tight_trap";
+    else if (r == 1 && margin < 5.0e-4) gtag = "tight_nat";
+    else if ((box_hash(pre_b, cur.k) % 5000ULL) == 0ULL) gtag = "stride";
+    if (!is_tree && !gtag) return;
+    std::lock_guard<std::mutex> lk(cert_mtx);
+    if (is_tree) {
+      fprintf(cert_fp, "TREE_LEAF %u %llu %d %d %d %d %a %a %a",
+              (unsigned)cur.qmask, (unsigned long long)cur.node_id, r, cur.depth,
+              cur.tile_lo, cur.tile_hi, cur.k.lo, cur.k.hi, margin);
+      for (int d = 0; d < 7; d++) fprintf(cert_fp, " %a %a", pre_b[d].lo, pre_b[d].hi);
+      for (int d = 0; d < 7; d++) fprintf(cert_fp, " %a %a", cur.b[d].lo, cur.b[d].hi);
+      fprintf(cert_fp, "\n");
+    }
+    if (gtag) {
+      fprintf(cert_fp, "GLOBAL_LEAF %s %d %d %d %d %a %a %a",
+              gtag, r, cur.depth, cur.tile_lo, cur.tile_hi, cur.k.lo, cur.k.hi, margin);
+      for (int d = 0; d < 7; d++) fprintf(cert_fp, " %a %a", pre_b[d].lo, pre_b[d].hi);
+      for (int d = 0; d < 7; d++) fprintf(cert_fp, " %a %a", cur.b[d].lo, cur.b[d].hi);
+      fprintf(cert_fp, "\n");
+    }
+  };
+
+  auto emit_tree_split = [&](const Iv pre_b[7], const Box8 &cur, int sd, double sv,
+                             Box8 &c1, Box8 &c2) {
+    if (!cert_fp || cur.qmask == 0) return;
+    c1.qmask = (uint8_t)(cur.qmask & compute_qmask(c1.b));
+    c2.qmask = (uint8_t)(cur.qmask & compute_qmask(c2.b));
+    c1.node_id = c1.qmask ? next_node_id.fetch_add(1, std::memory_order_relaxed) : 0ULL;
+    c2.node_id = c2.qmask ? next_node_id.fetch_add(1, std::memory_order_relaxed) : 0ULL;
+    std::lock_guard<std::mutex> lk(cert_mtx);
+    fprintf(cert_fp, "TREE_SPLIT %u %llu %d %a %llu %llu %u %u %d %d %a %a",
+            (unsigned)cur.qmask, (unsigned long long)cur.node_id, sd, sv,
+            (unsigned long long)c1.node_id, (unsigned long long)c2.node_id,
+            (unsigned)c1.qmask, (unsigned)c2.qmask,
+            cur.tile_lo, cur.tile_hi, cur.k.lo, cur.k.hi);
+    for (int d = 0; d < 7; d++) fprintf(cert_fp, " %a %a", pre_b[d].lo, pre_b[d].hi);
+    for (int d = 0; d < 7; d++) fprintf(cert_fp, " %a %a", cur.b[d].lo, cur.b[d].hi);
+    fprintf(cert_fp, "\n");
+  };
+
+  if (cert_fp) {
+    root.qmask = compute_qmask(root.b);
+    root.node_id = next_node_id.fetch_add(1, std::memory_order_relaxed);
+  }
+
   std::vector<Box8> global_q = {root};
   Stats init_st;
   while (global_q.size() < 4096 && !global_q.empty()) {
     std::vector<Box8> nf;
     nf.reserve(global_q.size() * 2);
     for (auto cur : global_q) {
-      int sd = 0; double sv = 0.0;
-      int r = proc(cur, sd, sv);
+      Iv pre_b[7];
+      if (cert_fp) for (int d = 0; d < 7; d++) pre_b[d] = cur.b[d];
+      int sd = 0; double sv = 0.0; double margin = 1e300;
+      int r = proc(cur, sd, sv, cert_fp ? &margin : nullptr);
       if (r >= 0) {
+        if (cert_fp) emit_tree_leaf(pre_b, cur, r, margin);
         if (r == 0) init_st.sym++;
         else if (r == 1) init_st.nat++;
         else if (r == 2) init_st.dk++;
@@ -816,6 +958,7 @@ static bool run_joint8d(double s_lo, double s_hi, uint64_t leaf_cap, bool disabl
       }
       Box8 c1, c2;
       if (!do_split(cur, sd, sv, c1, c2)) { init_st.open++; continue; }
+      if (cert_fp) emit_tree_split(pre_b, cur, sd, sv, c1, c2);
       if (sd == 7) init_st.k_splits++; else init_st.x_splits++;
       nf.push_back(c1);
       nf.push_back(c2);
@@ -831,10 +974,8 @@ static bool run_joint8d(double s_lo, double s_hi, uint64_t leaf_cap, bool disabl
       a_bas{init_st.bas}, a_ks{init_st.k_splits}, a_xs{init_st.x_splits},
       a_open{init_st.open}, a_maxd{0}, a_tot{init_st.total_leaves()};
 
-  #pragma omp parallel
-  {
+  auto worker_fn = [&](int nthreads) {
     require_fe_upward();
-    int nthreads = omp_get_num_threads();
     std::vector<Box8> st;
     st.reserve(512);
     Stats ls;
@@ -876,9 +1017,12 @@ static bool run_joint8d(double s_lo, double s_hi, uint64_t leaf_cap, bool disabl
         local_steps++;
         if ((uint64_t)cur.depth > ls.max_depth) ls.max_depth = (uint64_t)cur.depth;
 
-        int sd = 0; double sv = 0.0;
-        int r = proc(cur, sd, sv);
+        Iv pre_b[7];
+        if (cert_fp) for (int d = 0; d < 7; d++) pre_b[d] = cur.b[d];
+        int sd = 0; double sv = 0.0; double margin = 1e300;
+        int r = proc(cur, sd, sv, cert_fp ? &margin : nullptr);
         if (r >= 0) {
+          if (cert_fp) emit_tree_leaf(pre_b, cur, r, margin);
           if (r == 0) ls.sym++;
           else if (r == 1) ls.nat++;
           else if (r == 2) ls.dk++;
@@ -898,6 +1042,7 @@ static bool run_joint8d(double s_lo, double s_hi, uint64_t leaf_cap, bool disabl
           ls.open++;
           continue;
         }
+        if (cert_fp) emit_tree_split(pre_b, cur, sd, sv, c1, c2);
         if (sd == 7) ls.k_splits++; else ls.x_splits++;
         st.push_back(c2);
         st.push_back(c1);
@@ -921,6 +1066,29 @@ static bool run_joint8d(double s_lo, double s_hi, uint64_t leaf_cap, bool disabl
     a_ks += ls.k_splits; a_xs += ls.x_splits; a_open += ls.open;
     uint64_t prev = a_maxd.load();
     while (ls.max_depth > prev && !a_maxd.compare_exchange_weak(prev, ls.max_depth)) {}
+  };
+
+#ifdef _OPENMP
+  #pragma omp parallel
+  {
+    worker_fn(omp_get_num_threads());
+  }
+#else
+  int nthreads = (int)std::thread::hardware_concurrency();
+  if (nthreads < 1) nthreads = 1;
+  if (const char *env_nt = std::getenv("OMP_NUM_THREADS")) {
+    int parsed = std::atoi(env_nt);
+    if (parsed >= 1) nthreads = parsed;
+  }
+  std::vector<std::thread> pool;
+  pool.reserve((size_t)nthreads);
+  for (int tid = 0; tid < nthreads; tid++) pool.emplace_back(worker_fn, nthreads);
+  for (auto &th : pool) th.join();
+#endif
+
+  if (cert_fp) {
+    std::fclose(cert_fp);
+    cert_fp = nullptr;
   }
 
   Stats res;
@@ -952,15 +1120,24 @@ static bool run_joint8d(double s_lo, double s_hi, uint64_t leaf_cap, bool disabl
 
 int main(int argc, char **argv) {
   printf("Joint 8D v4 Continuous-s 5-Point Riesz Prover (FE_UPWARD, zero heuristic padding)\n");
-  if (argc >= 3) {
-    double s_lo = std::atof(argv[1]);
-    double s_hi = std::atof(argv[2]);
-    uint64_t cap = (argc >= 4) ? std::strtoull(argv[3], nullptr, 10) : 200000000ULL;
-    bool no_bas = (argc >= 5 && std::atoi(argv[4]) != 0);
-    bool ok = run_joint8d(s_lo, s_hi, cap, no_bas);
+  const char *cert_path = nullptr;
+  std::vector<const char *> pos_args;
+  for (int i = 1; i < argc; i++) {
+    if (std::strcmp(argv[i], "--export-cert") == 0 && i + 1 < argc) {
+      cert_path = argv[++i];
+    } else {
+      pos_args.push_back(argv[i]);
+    }
+  }
+  if (pos_args.size() >= 2) {
+    double s_lo = std::atof(pos_args[0]);
+    double s_hi = std::atof(pos_args[1]);
+    uint64_t cap = (pos_args.size() >= 3) ? std::strtoull(pos_args[2], nullptr, 10) : 200000000ULL;
+    bool no_bas = (pos_args.size() >= 4 && std::atoi(pos_args[3]) != 0);
+    bool ok = run_joint8d(s_lo, s_hi, cap, no_bas, nullptr, cert_path);
     return ok ? 0 : 1;
   }
   double s_schwartz = 15.0 + 25.0 / 512.0;
-  bool ok = run_joint8d(s_schwartz, 16.0, 200000000ULL, false);
+  bool ok = run_joint8d(s_schwartz, 16.0, 200000000ULL, false, nullptr, cert_path);
   return ok ? 0 : 1;
 }

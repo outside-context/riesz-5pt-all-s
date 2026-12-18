@@ -43,7 +43,7 @@ def clone_bundle(dst: pathlib.Path) -> None:
 
 
 def main() -> int:
-    print("Running 14 fault-injection negative tests against verify.py ...")
+    print("Running 17 fault-injection negative tests against verify.py ...")
     with tempfile.TemporaryDirectory(prefix="riesz_neg_") as td:
         base = pathlib.Path(td)
 
@@ -159,7 +159,27 @@ def main() -> int:
         expect_gate_failure("corrupt_arb_log", "arb_log", "Elementary Arb violations=1",
                             lambda: verify.check_arb_log(d14))
 
-    print("ALL 14/14 FAULT-INJECTION NEGATIVE TESTS REJECTED WITH EXACT EXPECTED GATES.")
+        # 15. Inject OPEN=1 into Clang 22.1.8 bridge replay log
+        d15 = base / "t15"
+        clone_bundle(d15)
+        clg = d15 / "logs/crosscheck_clang22.log"
+        clg.write_text(clg.read_text().replace("OPEN=0", "OPEN=1", 1))
+        expect_gate_failure("corrupt_clang22_open", "independent_replays", "Nonzero OPEN=1",
+                            lambda: verify.check_independent_replays(d15))
+
+        # 16. Inject VIOLATIONS=1 into 200-bit Arb [15+25/512, 16] replay log
+        d16 = base / "t16"
+        clone_bundle(d16)
+        rlog = d16 / "logs/arb_replay_15_to_16.log"
+        rlog.write_text(rlog.read_text().replace("VIOLATIONS=0", "VIOLATIONS=1", 1))
+        expect_gate_failure("corrupt_arb_replay_violation", "independent_replays", "Arb replay violations=1",
+                            lambda: verify.check_independent_replays(d16))
+
+        # 17. Corrupt Schwartz Lemma 7.9 discrepancy test with false small bound (-1e-5)
+        expect_gate_failure("broken_schwartz_lemma79_bound", "schwartz_lemma79_audit", "confirming printed eq. 99 discrepancy",
+                            lambda: verify.check_schwartz_lemma79_audit(claimed_bound=-1e-5))
+
+    print("ALL 17/17 FAULT-INJECTION NEGATIVE TESTS REJECTED WITH EXACT EXPECTED GATES.")
     return 0
 
 

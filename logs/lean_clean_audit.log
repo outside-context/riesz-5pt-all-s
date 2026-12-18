@@ -70,4 +70,4 @@ info: RieszContinuousS/Audit.lean:88:0: 'RieszContinuousS.HalfLine40.riesz_S2_ha
 info: RieszContinuousS/Audit.lean:89:0: 'RieszContinuousS.HalfLine40.riesz_S2_halfline_40_to_infty_unscaled_unique' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
-Build completed successfully (4865 jobs).
+Build completed successfully (4872 jobs).

@@ -1,0 +1,4 @@
+200-bit Arb [15+25/512, 16] Replay PASS: setup=OK, tiles=256/256 (min_gersh=0.042907), TBP_subtrees=COMPLETE (splits=10435, Q1_leaves=7029, Q2_leaves=1817), leaves_verified=20080 (direct=18502, fallback_subdiv=1578, max_d=5), VIOLATIONS=0 (17.87s)
+  by_rule: {'sym': 470, 'nat': 526, 'dk': 16, 'grd': 336, 'gcf': 3954, 'pgcf': 98, 'trap': 13969, 'bas': 711}
+  by_population: {'tree_q1': 7029, 'tree_q2': 1817, 'stride': 1405, 'tight_nat': 465, 'tight_trap': 8637, 'dk': 16, 'bas': 711}
+  min_arb_margin_by_rule: {'bas': 1.0, 'dk': 0.000368501, 'gcf': 1.25883e-07, 'grd': 0.0003544345, 'nat': 3.667902e-07, 'pgcf': 2.77008e-07, 'sym': 1.0, 'trap': 5.994485e-11}

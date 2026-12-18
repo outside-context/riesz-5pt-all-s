@@ -467,7 +467,162 @@ def check_arb_log(root: pathlib.Path) -> dict[str, Any]:
     return {"edge_case_guards": 20, "ulp_rounding_guards": 8, "records_checked": 22000, "scalar_checks": 220000, "skipped": 0, "violations": 0}
 
 
-def run_all_gates(root: pathlib.Path, run_arb: bool = False) -> dict[str, Any]:
+def check_schwartz_lemma79_audit(claimed_bound: float = -1.0 / 128.0) -> dict[str, Any]:
+    """Gate 8: Independently verify Schwartz v4 Lemma 7.9, eq. (99) (67x discrepancy) and
+    certify uniform negativity Theta_s(s, t, t) < -1e-4 on [15, 15+25/512] x [55/64, 56/64]."""
+    gate = "schwartz_lemma79_audit"
+    if HAS_ARB:
+        flint.ctx.prec = 256
+
+        def theta_s_arb(s: arb, t: arb) -> arb:
+            q = (arb(1) - t * t) / (arb(1) + t * t)
+            d1 = (arb(2) + arb(2) * q).sqrt()
+            d2 = (arb(2) - arb(2) * q * q).sqrt()
+            d3 = arb(2) * (arb(1) - q * q).sqrt()
+            e_fp_s = (
+                arb(4) * (-d1.log()) * (d1 ** (-s))
+                + arb(4) * (-d2.log()) * (d2 ** (-s))
+                + arb(2) * (-d3.log()) * (d3 ** (-s))
+            )
+            r2, r3, r4 = arb(2).sqrt(), arb(3).sqrt(), arb(2)
+            e_tbp_s = (
+                arb(6) * (-r2.log()) * (r2 ** (-s))
+                + arb(3) * (-r3.log()) * (r3 ** (-s))
+                + (-r4.log()) * (r4 ** (-s))
+            )
+            return e_fp_s - e_tbp_s
+
+        val_pt = theta_s_arb(arb(15), arb(55) / arb(64))
+        require(bool(val_pt < 0), gate, f"Theta_s(15, 55/64, 55/64)={val_pt} not < 0")
+        require(bool(val_pt > arb(str(claimed_bound))), gate,
+                f"Expected Theta_s(15, 55/64, 55/64)={val_pt} > {claimed_bound} (confirming printed eq. 99 discrepancy)")
+        ratio = float((arb(str(claimed_bound)) / val_pt).mid())
+        require(66.5 < ratio < 67.5, gate, f"Unexpected discrepancy ratio: {ratio}")
+
+        s0, s1 = arb(15), arb(15) + arb(25) / arb(512)
+        t0, t1 = arb(55) / arb(64), arb(56) / arb(64)
+        N = 64
+        max_u = -1e300
+        for i in range(N):
+            si = (s0 + (s1 - s0) * i / N).union(s0 + (s1 - s0) * (i + 1) / N)
+            for j in range(N):
+                tj = (t0 + (t1 - t0) * j / N).union(t0 + (t1 - t0) * (j + 1) / N)
+                v = theta_s_arb(si, tj)
+                require(bool(v < arb("-1e-4")), gate, f"Uniform Theta_s >= -1e-4 on box ({i},{j}): {v}")
+                u = float(v.upper())
+                if u > max_u:
+                    max_u = u
+        return {
+            "precision": "256-bit flint.arb",
+            "theta_s_15_55_64": float(val_pt.mid()),
+            "schwartz_printed_bound": claimed_bound,
+            "discrepancy_ratio": round(ratio, 4),
+            "uniform_diagonal_boxes": N * N,
+            "uniform_upper_bound": float(f"{max_u:.6e}"),
+        }
+
+    # Float64 fallback when python-flint is unavailable
+    def theta_s_f(s: float, t: float) -> float:
+        q = (1.0 - t * t) / (1.0 + t * t)
+        d1 = math.sqrt(2.0 + 2.0 * q)
+        d2 = math.sqrt(2.0 - 2.0 * q * q)
+        d3 = 2.0 * math.sqrt(1.0 - q * q)
+        e_fp = 4.0 * (-math.log(d1)) * (d1 ** (-s)) + 4.0 * (-math.log(d2)) * (d2 ** (-s)) + 2.0 * (-math.log(d3)) * (d3 ** (-s))
+        r2, r3, r4 = math.sqrt(2.0), math.sqrt(3.0), 2.0
+        e_tbp = 6.0 * (-math.log(r2)) * (r2 ** (-s)) + 3.0 * (-math.log(r3)) * (r3 ** (-s)) + (-math.log(r4)) * (r4 ** (-s))
+        return e_fp - e_tbp
+
+    val_pt = theta_s_f(15.0, 55.0 / 64.0)
+    require(val_pt < 0.0, gate, f"Theta_s(15, 55/64, 55/64)={val_pt} not < 0")
+    require(val_pt > claimed_bound, gate,
+            f"Expected Theta_s(15, 55/64, 55/64)={val_pt} > {claimed_bound} (confirming printed eq. 99 discrepancy)")
+    ratio = claimed_bound / val_pt
+    require(66.5 < ratio < 67.5, gate, f"Unexpected discrepancy ratio: {ratio}")
+    return {
+        "precision": "IEEE-754 float64 (flint unavailable)",
+        "theta_s_15_55_64": val_pt,
+        "schwartz_printed_bound": claimed_bound,
+        "discrepancy_ratio": round(ratio, 4),
+    }
+
+
+def check_independent_replays(root: pathlib.Path) -> dict[str, Any]:
+    """Gate 9: Verify Clang 22.1.8 strict-FP full-bridge replay and 200-bit Arb [15+25/512, 16] certificate replay."""
+    gate = "independent_replays"
+    clang_log = root / "logs" / "crosscheck_clang22.log"
+    require(clang_log.is_file(), gate, f"Missing {clang_log}")
+    ctxt = clang_log.read_text(encoding="utf-8")
+    require("PASS (20/20)" in ctxt and "PASS (8/8)" in ctxt, gate,
+            "Missing 20/20 edge or 8/8 1-ULP PASS lines in logs/crosscheck_clang22.log")
+    require("40000 tests, VIOLATIONS=0" in ctxt and "20000 scalar checks (0 skipped), VIOLATIONS=0" in ctxt
+            and "160000 scalar checks (0 skipped), VIOLATIONS=0" in ctxt,
+            gate, "Missing 220,000 Arb AD zero-violation lines in logs/crosscheck_clang22.log")
+
+    seg_re = re.compile(r"^RESULT \[([0-9.]+),\s*([0-9.]+)\]( \[NO-BASIN\])?\s*\|\s*OPEN=(\d+)\s*\|\s*leaves=(\d+)\s*\(")
+    tube_re = re.compile(r"Tube=(\d+)\s+tiles")
+    bridge_segs: list[tuple[float, float, int, int]] = []
+    adv_opens: list[int] = []
+    bridge_tiles = 0
+    in_adv = False
+    for ln in ctxt.splitlines():
+        if "Adversarial controls" in ln:
+            in_adv = True
+        if not in_adv:
+            tm = tube_re.search(ln)
+            if tm:
+                bridge_tiles += int(tm.group(1))
+        sm = seg_re.match(ln.strip())
+        if sm:
+            s0, s1, op, lv = float(sm.group(1)), float(sm.group(2)), int(sm.group(4)), int(sm.group(5))
+            if in_adv:
+                adv_opens.append(op)
+            else:
+                require(op == 0, gate, f"Nonzero OPEN={op} in Clang 22 bridge segment [{s0}, {s1}]")
+                bridge_segs.append((s0, s1, op, lv))
+
+    require(len(bridge_segs) == 7, gate, f"Expected 7 Clang 22 bridge segments, found {len(bridge_segs)}")
+    require(abs(bridge_segs[0][0] - (15.0 + 25.0 / 512.0)) < 1e-9 and abs(bridge_segs[-1][1] - 40.0) < 1e-9,
+            gate, "Clang 22 bridge endpoints mismatch")
+    for i in range(len(bridge_segs) - 1):
+        require(abs(bridge_segs[i][1] - bridge_segs[i + 1][0]) < 1e-9, gate, "Clang 22 bridge coverage gap")
+    clang_leaves = sum(s[3] for s in bridge_segs)
+    require(bridge_tiles == 840 and clang_leaves == 136_318_982, gate,
+            f"Clang 22 bridge stats mismatch: tiles={bridge_tiles}, leaves={clang_leaves}")
+    require(len(adv_opens) == 2 and adv_opens[0] > 0 and adv_opens[1] > 0, gate,
+            f"Clang 22 adversarial controls failed: {adv_opens}")
+
+    # Verify archived 200-bit Arb certificate replay receipt + shipped certificate + script
+    require((root / "cpp" / "replay_15_to_16_arb.py").is_file(), gate, "Missing cpp/replay_15_to_16_arb.py")
+    require((root / "logs" / "cert_15_to_16_arb.txt").is_file(), gate, "Missing logs/cert_15_to_16_arb.txt")
+    rlog = root / "logs" / "arb_replay_15_to_16.log"
+    require(rlog.is_file(), gate, f"Missing {rlog}")
+    rtxt = rlog.read_text(encoding="utf-8")
+    m = re.search(
+        r"200-bit Arb \[15\+25/512, 16\] Replay PASS:\s*setup=OK,\s*tiles=(\d+)/256\s*\(min_gersh=([0-9.]+)\),\s*"
+        r"TBP_subtrees=COMPLETE\s*\(splits=(\d+),\s*Q1_leaves=(\d+),\s*Q2_leaves=(\d+)\),\s*"
+        r"leaves_verified=(\d+)\s*\(direct=(\d+),\s*fallback_subdiv=(\d+),\s*max_d=(\d+)\),\s*VIOLATIONS=(\d+)",
+        rtxt,
+    )
+    require(m is not None, gate, "Missing expected PASS summary in logs/arb_replay_15_to_16.log")
+    require(int(m.group(1)) == 256, gate, f"Arb replay tiles={m.group(1)} != 256")
+    require(float(m.group(2)) > 0.0, gate, f"Arb replay min_gersh={m.group(2)} <= 0")
+    require(int(m.group(10)) == 0, gate, f"Arb replay violations={m.group(10)}")
+    return {
+        "clang22_bridge_segments": len(bridge_segs),
+        "clang22_bridge_tiles": bridge_tiles,
+        "clang22_bridge_leaves": clang_leaves,
+        "clang22_adversarial_open": adv_opens,
+        "arb_replay_tiles": int(m.group(1)),
+        "arb_replay_min_gersh": float(m.group(2)),
+        "arb_replay_tbp_splits": int(m.group(3)),
+        "arb_replay_q1_leaves": int(m.group(4)),
+        "arb_replay_q2_leaves": int(m.group(5)),
+        "arb_replay_leaves_verified": int(m.group(6)),
+        "arb_replay_violations": int(m.group(10)),
+    }
+
+
+def run_all_gates(root: pathlib.Path, run_arb: bool = False, run_arb_replay: bool = False) -> dict[str, Any]:
     results: dict[str, Any] = {}
     results["halfline_constants"] = check_halfline_constants()
     results["qstar_and_gap"] = check_qstar_and_gap()
@@ -476,6 +631,8 @@ def run_all_gates(root: pathlib.Path, run_arb: bool = False) -> dict[str, Any]:
     results["theorem_map"] = check_theorem_map(root)
     results["cpp_hex_constants"] = check_cpp_hex_constants(root)
     results["arb_log"] = check_arb_log(root)
+    results["schwartz_lemma79_audit"] = check_schwartz_lemma79_audit()
+    results["independent_replays"] = check_independent_replays(root)
     if run_arb:
         cpp_dir = root / "cpp"
         proc = subprocess.run(
@@ -487,6 +644,15 @@ def run_all_gates(root: pathlib.Path, run_arb: bool = False) -> dict[str, Any]:
         subprocess.run(["make", "clean"], cwd=cpp_dir, capture_output=True)
         require(proc.returncode == 0, "cpp_arb", f"make check-arb failed:\n{proc.stdout}\n{proc.stderr}")
         results["cpp_arb"] = {"edge_case_guards": 20, "ulp_rounding_guards": 8, "records_checked": 22000, "scalar_checks": 220000, "skipped": 0, "violations": 0}
+    if run_arb_replay:
+        proc = subprocess.run(
+            [sys.executable, "-B", "-O", str(root / "cpp" / "replay_15_to_16_arb.py"), str(root / "logs" / "cert_15_to_16_arb.txt")],
+            cwd=root,
+            capture_output=True,
+            text=True,
+        )
+        require(proc.returncode == 0, "arb_replay_live", f"Live 200-bit Arb replay failed:\n{proc.stdout}\n{proc.stderr}")
+        results["arb_replay_live"] = {"status": "ok", "stdout": proc.stdout.strip().splitlines()[0]}
     return results
 
 
@@ -494,11 +660,12 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Verify the 5-point Riesz s-energy flagship bundle.")
     ap.add_argument("--root", type=pathlib.Path, default=pathlib.Path(__file__).resolve().parent)
     ap.add_argument("--run-arb", action="store_true", help="Compile C++ harnesses and run 20 edge-case guards, 8 1-ULP rounding guards, and 220,000 200-bit Arb AD scalar containment checks.")
+    ap.add_argument("--run-arb-replay", action="store_true", help="Run independent pure-Python 200-bit Arb replay on logs/cert_15_to_16_arb.txt.")
     ap.add_argument("--json-out", type=pathlib.Path, default=None, help="Write JSON verification summary.")
     args = ap.parse_args()
 
     try:
-        res = run_all_gates(args.root.resolve(), run_arb=args.run_arb)
+        res = run_all_gates(args.root.resolve(), run_arb=args.run_arb, run_arb_replay=args.run_arb_replay)
     except GateError as exc:
         print(f"VERIFICATION FAILED: {exc}", file=sys.stderr)
         return 1

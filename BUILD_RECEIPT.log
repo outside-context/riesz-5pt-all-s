@@ -1,5 +1,5 @@
 BUILD RECEIPT — Five-Point Riesz s-Energy Bundle (s >= 15 + 25/512)
-Title: Square-Pyramid Optimality for the Five-Point Riesz Energy on the Two-Sphere for All Exponents s >= 15 + 25/512
+Title: Square-Pyramid Optimality for the Five-Point Riesz Energy on the Two-Sphere for All Exponents s >= 15 + 25/512: Formalized Analytic Tail and Computer-Assisted Bridge
 Author: Whetstone Math <whetstone@outside-context.dev>
 Date: 2026-12 UTC
 
@@ -7,43 +7,60 @@ Date: 2026-12 UTC
    - Toolchain: leanprover/lean4:v4.36.0
    - Mathlib rev: fc4f59e577feb1a4956671bc04ac18aaaf8cd842
    - Package: lean/RieszContinuousS (45 .lean files, 15,552 LOC, zero .lake build artifacts)
-   - Build target: lake build RieszContinuousS.Audit
+   - Build target: isolated from-scratch `lake build RieszContinuousS.Audit`
    - Axiom audit (logs/lean_clean_audit.log): 38/38 declarations strictly under
      {propext, Classical.choice, Quot.sound} (and [propext] for pure kernel tile checks);
      0 sorry, 0 admit, 0 custom axiom, 0 native_decide, 0 unsafe, 0 partial.
 
-2. Directed-Rounding FE_UPWARD C++ Joint 8D Prover (Layer 2)
+2. Directed-Rounding FE_UPWARD C++ Joint 8D Prover & Independent Replays (Layer 2)
    - Source: cpp/joint8d_riesz.cpp + cpp/riesz_eval.hpp + cpp/rigorous_iv.hpp
-   - Compiler flags: -O3 -std=c++17 -frounding-math -fno-fast-math -ffp-contract=off -fopenmp (GCC 15.3.0 on ARM64 Linux)
-   - Rounding & NaN discipline: per-thread require_fe_upward() with zero FE_TONEAREST toggles
-     (GCC ignores #pragma STDC FENV_ACCESS ON and documents -frounding-math as experimental);
-     explicit iv_invalid/NaN propagation (iv_fmax_nan/iv_fmin_nan, iv_sqrt_pos zero/inf guards,
-     iv_pow_iv non-finite exponent and (+inf)^0 guards, pick_mid non-finite guard, iv_dev).
-   - Proof-critical bridge [15 + 25/512, 40] (logs/interval_15_to_16.log, logs/intervals_16_to_40.log):
-     Re-run on final hardened binary; 7 contiguous segments, 840 inner-basin tiles,
-     136,318,982 leaves (115,532,103 x-splits, 20,786,872 k-splits), OPEN=0,
-     min Gershgorin 0x1.99ee525c251p-5 > 0.05.
-   - Supplementary overlap [40, 60] (logs/intervals_40_to_60.log, inside Theorem 1.1;
-     re-run on exact same final hardened binary):
-     2 contiguous segments, 94 inner-basin tiles, 45,998,670 leaves
-     (42,641,958 x-splits, 3,356,710 k-splits), OPEN=0, min Gershgorin > 0.05.
-   - Boundary-sensitivity controls (logs/adversarial_tests.log, re-run on exact same final hardened binary):
-     [15.99, 16.0] [NO-BASIN] -> OPEN=1345 (3,068,838 leaves)
-     [15.0, 15.04] (TBP-optimal regime) -> OPEN=352 (3,798,972 leaves)
-   - Unoptimized -O0 cross-check (logs/crosscheck_O0.log, GCC 15.3.0 -O0 -frounding-math -fno-fast-math -ffp-contract=off):
-     20/20 edge guards + 8/8 1-ULP rounding barriers PASS; [15 + 25/512, 16] reproduced bit-for-bit
-     (7,011,756 leaves, all 8 rule counts and splits identical, 256 tiles, OPEN=0).
-   - 200-bit flint.arb randomized AD enclosure cross-check suite (logs/arb_check.log):
-     20/20 deterministic edge-case guards + 8/8 1-ULP outward-rounding barrier guards PASS;
-     22,000 unique randomized records (220,000 scalar checks, including 56,000 box interval Hessian
-     entries, 56,000 midpoint Hessian entries, and 14,000 d/dk grad entries via shared
-     cpp/riesz_eval.hpp), 0 skipped, 0 violations.
+   - Compiler 1 (GCC 15.3.0 on ARM64 Linux): -O3 -std=c++17 -frounding-math -fno-fast-math -ffp-contract=off -fopenmp
+     * Proof-critical bridge [15 + 25/512, 40] (logs/interval_15_to_16.log, logs/intervals_16_to_40.log):
+       7 contiguous segments, 840 inner-basin tiles, 136,318,982 leaves
+       (115,532,103 x-splits, 20,786,872 k-splits), OPEN=0, min Gershgorin 0x1.99ee525c251p-5 > 0.05.
+     * Supplementary overlap [40, 60] (logs/intervals_40_to_60.log, inside Theorem 1.1):
+       2 contiguous segments, 94 inner-basin tiles, 45,998,670 leaves, OPEN=0.
+     * Boundary-sensitivity controls (logs/adversarial_tests.log):
+       [15.99, 16.0] [NO-BASIN] -> OPEN=1345 (3,068,838 leaves)
+       [15.0, 15.04] (TBP-optimal regime) -> OPEN=352 (3,798,972 leaves)
+     * Unoptimized -O0 cross-check (logs/crosscheck_O0.log):
+       20/20 edge guards + 8/8 1-ULP barriers PASS; [15 + 25/512, 16] reproduced bit-for-bit
+       (7,011,756 leaves, all 8 rule counts and splits identical, 256 tiles, OPEN=0).
+   - Compiler 2 (Clang 22.1.8 / LLVM backend on ARM64 Linux, logs/crosscheck_clang22.log):
+     -O3 -std=c++17 -frounding-math -fno-fast-math -ffp-contract=off -pthread (C++17 std::thread)
+     * Honors #pragma STDC FENV_ACCESS ON with zero warnings (verified 1,083 llvm.experimental.constrained.*
+       strict-FP intrinsics emitted on test_rigorous_iv.cpp).
+     * 20/20 edge guards + 8/8 1-ULP barriers + 220,000/220,000 200-bit Arb AD checks PASS (0 violations).
+     * Full 7-segment bridge [15 + 25/512, 40] (136,318,982 leaves, 840 tiles, OPEN=0) and both
+       adversarial controls (OPEN=1345 and OPEN=352) reproduced bit-for-bit identically to GCC 15.3.0.
+   - Independent Pure-Python 200-bit flint.arb Replay on [15 + 25/512, 16] (cpp/replay_15_to_16_arb.py,
+     logs/cert_15_to_16_arb.txt, logs/arb_replay_15_to_16.log):
+     * Zero C++ code, zero IEEE rounding-mode assumptions; independent 200-bit Arb Jet2 + JetVK AD.
+     * Jensen cutoff & root setup verified; all 256/256 contiguous tube tiles verified
+       (min preconditioned Gershgorin 0.042907 > 0 in 200-bit Arb AD).
+     * Complete gap-free binary-tree partitions covering both 0.003-radius stationary TBP neighborhoods
+       Q1 (v_TBP^(1)) and Q2 (v_TBP^(2)) across [15 + 25/512, 16]: 10,435 splits (every sym_clip_c
+       contraction verified in 200-bit Arb), 7,029 Q1-leaves + 1,817 Q2-leaves.
+     * Global critical & sampled leaf audit: 100% of all 711 bas leaves, all 16 dk leaves, all 8,637
+       tightest-margin TRAP leaves (< 5e-6), all 465 tightest-margin nat leaves (< 5e-4), and 1,405
+       deterministic box-hash stride leaves. Total: 20,080 leaves verified (18,502 direct + 1,578 via
+       sound exact bisection, max_d=5), 0 violations.
+   - 200-bit flint.arb Randomized AD Evaluator Cross-Check (logs/arb_check.log):
+     20/20 edge guards + 8/8 1-ULP barriers + 22,000 records (220,000 scalar checks), 0 skipped, 0 violations.
 
-3. Manuscript & Figures
-   - paper/main.tex -> paper/main.pdf (34 pages, compiled in TZ=UTC SOURCE_DATE_EPOCH=0 FORCE_SOURCE_DATE=1)
+3. External Dependency Audit (Layer 3 — Schwartz arXiv:2301.05090v4)
+   - Independent 60-digit mpmath and 256-bit flint.arb check of Lemma 7.9, eq. (99):
+     Theta_s(15, 55/64, 55/64) = -0.000116578140249542334234... (strictly negative, 67.015x smaller
+     in magnitude than printed -2^-7 = -0.0078125).
+   - Independent 256-bit flint.arb 64x64 uniform check over [15, 15 + 25/512] x [55/64, 56/64]:
+     Theta_s(s, t, t) <= -1.02739e-4 < -1e-4 < 0 everywhere on Psi_8^sharp x [15, 15_+].
+   - Theorems 1.1 and 1.2 are 100% independent of Schwartz; Corollary 1.3 remains explicitly conditional.
+
+4. Manuscript & Figures
+   - paper/main.tex -> paper/main.pdf (36 pages, compiled in TZ=UTC SOURCE_DATE_EPOCH=0 FORCE_SOURCE_DATE=1)
    - 0 LaTeX errors, 0 warnings, 0 overfull/underfull hboxes
    - 4 deterministic vector PDF figures (paper/figs/fig1..fig4.pdf) generated by make_figs.py
 
-4. Standalone Verification Suite
-   - python3 -B -O verify.py --run-arb -> 8/8 verification gates succeeded (200-bit flint.arb)
-   - python3 -B -O test_verify_negative.py -> 14/14 fault-injection negative tests rejected (verified under both 200-bit flint.arb venv and plain system python3 without flint)
+5. Standalone Verification Suite
+   - python3 -B -O verify.py --run-arb --run-arb-replay -> 11/11 verification gates succeeded (200-bit/256-bit flint.arb)
+   - python3 -B -O test_verify_negative.py -> 17/17 fault-injection negative tests rejected (verified both with and without python-flint)

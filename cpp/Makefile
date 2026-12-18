@@ -3,7 +3,7 @@ CXXFLAGS := -O3 -std=c++17 -frounding-math -fno-fast-math -ffp-contract=off -Wal
 OMPFLAGS := -fopenmp
 PYTHON ?= python3
 
-.PHONY: all check-arb clean
+.PHONY: all check-arb replay-arb clean
 
 all: joint8d_riesz test_rigorous_iv test_v4_derivs_arb
 
@@ -21,6 +21,9 @@ check-arb: test_rigorous_iv test_v4_derivs_arb
 	./test_v4_derivs_arb .
 	$(PYTHON) -B -O verify_against_arb.py .
 	$(PYTHON) -B -O verify_v4_derivs_arb.py .
+
+replay-arb:
+	$(PYTHON) -B -O replay_15_to_16_arb.py ../logs/cert_15_to_16_arb.txt
 
 clean:
 	rm -f joint8d_riesz test_rigorous_iv test_v4_derivs_arb \

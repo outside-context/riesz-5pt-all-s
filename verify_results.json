@@ -108,5 +108,41 @@
     "scalar_checks": 220000,
     "skipped": 0,
     "violations": 0
+  },
+  "schwartz_lemma79_audit": {
+    "precision": "256-bit flint.arb",
+    "theta_s_15_55_64": -0.00011657814024954233,
+    "schwartz_printed_bound": -0.0078125,
+    "discrepancy_ratio": 67.0151,
+    "uniform_diagonal_boxes": 4096,
+    "uniform_upper_bound": -0.0001027394
+  },
+  "independent_replays": {
+    "clang22_bridge_segments": 7,
+    "clang22_bridge_tiles": 840,
+    "clang22_bridge_leaves": 136318982,
+    "clang22_adversarial_open": [
+      1345,
+      352
+    ],
+    "arb_replay_tiles": 256,
+    "arb_replay_min_gersh": 0.042907,
+    "arb_replay_tbp_splits": 10435,
+    "arb_replay_q1_leaves": 7029,
+    "arb_replay_q2_leaves": 1817,
+    "arb_replay_leaves_verified": 20080,
+    "arb_replay_violations": 0
+  },
+  "cpp_arb": {
+    "edge_case_guards": 20,
+    "ulp_rounding_guards": 8,
+    "records_checked": 22000,
+    "scalar_checks": 220000,
+    "skipped": 0,
+    "violations": 0
+  },
+  "arb_replay_live": {
+    "status": "ok",
+    "stdout": "200-bit Arb [15+25/512, 16] Replay PASS: setup=OK, tiles=256/256 (min_gersh=0.042907), TBP_subtrees=COMPLETE (splits=10435, Q1_leaves=7029, Q2_leaves=1817), leaves_verified=20080 (direct=18502, fallback_subdiv=1578, max_d=5), VIOLATIONS=0 (32.54s)"
   }
 }

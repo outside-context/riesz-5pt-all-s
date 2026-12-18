@@ -1,0 +1,38 @@
+# Independent compiler replay (Clang 22.1.8 / LLVM backend on ARM64 Linux)
+# Flags: -O3 -std=c++17 -frounding-math -fno-fast-math -ffp-contract=off -pthread -Wall -Wextra
+# Clang 22.1.8 honors #pragma STDC FENV_ACCESS ON with zero warnings (strict constrained FP intrinsics).
+Edge-case guards (sqrt(0), inf, 0*inf, inf-inf, inf^0, pick_mid, NaN fmin/fmax, reversed): PASS (20/20)
+1-ULP outward-rounding & fesetround barrier guards (+, -, *, /, sqrt, exp, log): PASS (8/8)
+Generated 10,000 elementary tests + 10,000 8D box tests.
+Generated 2,000 v4 box Hessian + midpoint dg/dk + U_fp Arb check records (160,000 scalar checks).
+Elementary Arb 200-bit check: 10000 x 4 = 40000 tests, VIOLATIONS=0, max_width_ulps={'log': 11, 'exp': 9, 'pow': 790, 'sqrt': 2}
+8D Box Arb 200-bit check: 10000 boxes x 2 = 20000 scalar checks (0 skipped), VIOLATIONS=0
+v4 box Hessian + d/dk grad + k-centered grad + U_fp Arb 200-bit AD check: 2000 x 80 = 160000 scalar checks (0 skipped), VIOLATIONS=0 [box_FG=0, box_H=0, dg_dk=0, g_enc=0, mid_H=0, U_fp=0]
+Joint 8D v4 Continuous-s 5-Point Riesz Prover (FE_UPWARD, zero heuristic padding)
+=== Joint 8D v4 [s=15.048828125, 16.000000000] (ds=0.951172) | Tube=256 tiles (min_gersh=0.0502 [hex=0x1.9ad2080b41e6p-5], dk in [1.86e-03,1.86e-03], 0.063s) | dmin2=1.611372 rmax=1.217521 ===
+RESULT [15.048828125, 16.000000000] | OPEN=0 | leaves=7011756 (sym=989105 nat=383100 dk=16 grd=1644316 gcf=1820729 pgcf=207533 trap=1966246 bas=711) | splits(x=6626699, k=385056) | maxd=120 | 13.72s
+Joint 8D v4 Continuous-s 5-Point Riesz Prover (FE_UPWARD, zero heuristic padding)
+=== Joint 8D v4 [s=16.000000000, 17.000000000] (ds=1.000000) | Tube=148 tiles (min_gersh=0.0515 [hex=0x1.a51d0675e3fcp-5], dk in [1.96e-03,3.91e-03], 0.034s) | dmin2=1.629113 rmax=1.206369 ===
+RESULT [16.000000000, 17.000000000] | OPEN=0 | leaves=6964926 (sym=982913 nat=402412 dk=22 grd=1662641 gcf=1824549 pgcf=164393 trap=1927563 bas=433) | splits(x=6574386, k=390539) | maxd=114 | 13.46s
+Joint 8D v4 Continuous-s 5-Point Riesz Prover (FE_UPWARD, zero heuristic padding)
+=== Joint 8D v4 [s=17.000000000, 18.000000000] (ds=1.000000) | Tube=72 tiles (min_gersh=0.0534 [hex=0x1.b52a9ba3e69cp-5], dk in [3.91e-03,7.82e-03], 0.017s) | dmin2=1.646600 rmax=1.195512 ===
+RESULT [17.000000000, 18.000000000] | OPEN=0 | leaves=6961838 (sym=937824 nat=406339 dk=21 grd=1533486 gcf=1935467 pgcf=168980 trap=1979519 bas=202) | splits(x=6567372, k=394465) | maxd=107 | 14.15s
+Joint 8D v4 Continuous-s 5-Point Riesz Prover (FE_UPWARD, zero heuristic padding)
+=== Joint 8D v4 [s=18.000000000, 20.000000000] (ds=2.000000) | Tube=95 tiles (min_gersh=0.0515 [hex=0x1.a54e27e5b0afp-5], dk in [7.82e-03,1.57e-02], 0.022s) | dmin2=1.658141 rmax=1.188420 ===
+RESULT [18.000000000, 20.000000000] | OPEN=0 | leaves=10421115 (sym=1381502 nat=539394 dk=66 grd=2415983 gcf=2991674 pgcf=246183 trap=2846057 bas=256) | splits(x=9450435, k=970679) | maxd=109 | 20.14s
+Joint 8D v4 Continuous-s 5-Point Riesz Prover (FE_UPWARD, zero heuristic padding)
+=== Joint 8D v4 [s=20.000000000, 24.000000000] (ds=4.000000) | Tube=104 tiles (min_gersh=0.0507 [hex=0x1.9e9223941f63p-5], dk in [1.57e-02,3.13e-02], 0.024s) | dmin2=1.682270 rmax=1.173772 ===
+RESULT [20.000000000, 24.000000000] | OPEN=0 | leaves=19443102 (sym=2219513 nat=907501 dk=375 grd=4889292 gcf=6095590 pgcf=449424 trap=4881110 bas=297) | splits(x=16369065, k=3074036) | maxd=109 | 38.81s
+Joint 8D v4 Continuous-s 5-Point Riesz Prover (FE_UPWARD, zero heuristic padding)
+=== Joint 8D v4 [s=24.000000000, 30.000000000] (ds=6.000000) | Tube=84 tiles (min_gersh=0.0501 [hex=0x1.99ee525c251p-5], dk in [2.35e-02,4.69e-02], 0.019s) | dmin2=1.728941 rmax=1.146105 ===
+RESULT [24.000000000, 30.000000000] | OPEN=0 | leaves=34303353 (sym=3231382 nat=1349971 dk=184614 grd=7501032 gcf=10582228 pgcf=583913 trap=10869994 bas=219) | splits(x=27931165, k=6372187) | maxd=106 | 70.47s
+Joint 8D v4 Continuous-s 5-Point Riesz Prover (FE_UPWARD, zero heuristic padding)
+=== Joint 8D v4 [s=30.000000000, 40.000000000] (ds=10.000000) | Tube=81 tiles (min_gersh=0.0519 [hex=0x1.a89501e0f73p-5], dk in [3.91e-02,7.82e-02], 0.019s) | dmin2=1.779810 rmax=1.116885 ===
+RESULT [30.000000000, 40.000000000] | OPEN=0 | leaves=51212892 (sym=4920033 nat=2343870 dk=968687 grd=13189214 gcf=11655894 pgcf=692548 trap=17442420 bas=226) | splits(x=42012981, k=9199910) | maxd=104 | 103.71s
+# Adversarial controls under Clang 22.1.8 (must produce OPEN > 0):
+Joint 8D v4 Continuous-s 5-Point Riesz Prover (FE_UPWARD, zero heuristic padding)
+=== Joint 8D v4 [s=15.990000001, 16.000000000] (ds=0.010000) | Tube=2 tiles (min_gersh=0.1100 [hex=0x1.c277fded9d86p-4], dk in [2.50e-03,2.51e-03], 0.001s) | dmin2=1.636157 rmax=1.201979 ===
+RESULT [15.990000001, 16.000000000] [NO-BASIN] | OPEN=1345 | leaves=3068838 (sym=519969 nat=302305 dk=0 grd=984241 gcf=211108 pgcf=14136 trap=1037079 bas=0) | splits(x=3061778, k=8404) | maxd=160 | 5.37s
+Joint 8D v4 Continuous-s 5-Point Riesz Prover (FE_UPWARD, zero heuristic padding)
+=== Joint 8D v4 [s=15.000000000, 15.040000000] (ds=0.040000) | Tube=16 tiles (min_gersh=0.2155 [hex=0x1.b927bd029c9bap-3], dk in [1.25e-03,1.26e-03], 0.004s) | dmin2=1.618387 rmax=1.213095 ===
+RESULT [15.000000000, 15.040000000] | OPEN=352 | leaves=3798972 (sym=573545 nat=293277 dk=0 grd=998577 gcf=576081 pgcf=115914 trap=1241510 bas=68) | splits(x=3785001, k=14322) | maxd=160 | 7.68s

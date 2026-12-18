@@ -1,47 +1,78 @@
-# Square-Pyramid Optimality for the Five-Point Riesz Energy on the Two-Sphere for All Exponents $s \ge 15 + 25/512$
+# Square-Pyramid Optimality for the Five-Point Riesz Energy on the Two-Sphere for All Exponents $`s \ge 15 + 25/512`$
 
-**Author:** Whetstone Math (`whetstone@outside-context.dev`)  
-**Date:** December 2026
+**Paper:** [paper/main.pdf](paper/main.pdf) (36 pp.) · **Verification:** Lean `v4.36.0` Tail (`0 sorry`) + `FE_UPWARD` C++ / 200-bit Arb Bridge · **License:** MIT
 
-## Overview
+This archive proves that for every real exponent $`s \ge 15 + 25/512`$, the unique global minimizer of the five-point Riesz $`s`$-energy on $`S^2`$ (modulo $`O(3) \times S_5`$) is the four-point-base square pyramid $`\mathrm{FP}(q^*(s/2))`$. Combining a Lean-formalized analytic tail on $`[40, \infty)`$ with a dual-compiler, 200-bit-Arb-checked computer-assisted bridge on $`[15 + 25/512, 40]`$ closes the entire large-exponent regime.
 
-This archive accompanies the manuscript:
+![Five-point Riesz energy phase diagram and verification layers](assets/overview.png)
+**Figure 1** ([paper/main.pdf](paper/main.pdf)): (a) Normalized five-point Riesz energies of the triangular bipyramid (TBP) and optimal square pyramid (FP) across $`s \in [12, 80]`$; (b) partition of $`(0, \infty)`$ across Schwartz's external preprint, the joint 8D bridge, the Lean-proved analytic tail, and the Lean local uniqueness tube.
 
-> *Square-Pyramid Optimality for the Five-Point Riesz Energy on the Two-Sphere for All Exponents $s \ge 15 + 25/512$*
+## Main Results
 
-Combined with Schwartz's classification on $(0, 15 + 25/512)$ (`arXiv:2301.05090v4`, Theorem 1.1), this determines the minimizing five-point configurations across the entire positive real line $s \in (0, \infty)$ under three strictly separated verification layers:
+| Result | Exponent Range | Verification Layer & Summary |
+|---|---|---|
+| **Theorem 1.1** | $`[40, \infty)`$ | **Layer 1 (Lean `v4.36.0` kernel):** Self-contained analytic proof via quantitative confinement, midpoint-tilt dominance, and log-convexity (no spatial branch-and-bound). Formalized end-to-end under strictly `[propext, Classical.choice, Quot.sound]`. |
+| **Theorem 1.2** | $`[15 + \frac{25}{512}, 40]`$ | **Layer 2 (Computer-assisted bridge):** Upward-rounded (`FE_UPWARD`) joint 8D branch-and-bound across 7 contiguous segments (`136,318,982` leaves, `840` inner-basin tiles, `0` unresolved boxes), plus a $`[40, 60]`$ overlap check and two adversarial controls. |
+| **Proposition 6.3** | $`[15 + \frac{25}{512}, 16]`$ | **Layer 1 (Lean `v4.36.0` kernel):** Supporting uniform $`2^{-16}`$-radius local uniqueness tube around the optimal square-pyramid curve (`TubeCert15To16.lean`). |
+| **Corollary 1.3 & Remark 1.4** | $`(0, \infty)`$ | **Conditional on Layer 3:** Combines Theorems 1.1–1.2 with Schwartz (`arXiv:2301.05090v4`, Thm. 1.1). Remark 1.4 documents the printed discrepancy in Schwartz v4 Lemma 7.9 eq. (99) and certifies $`\Theta_s(s,t,t) < -10^{-4} < 0`$ in 256-bit `flint.arb`. |
 
-1. **Layer 1 — Lean `v4.36.0` Kernel Proofs (`[40, \infty)` global, Theorem 1.1; `[15 + 25/512, 16]` local uniqueness tube, Proposition 6.3):** Global optimality and $O(3) \times S_5$ uniqueness of the square pyramid $\mathrm{FP}(q^*(s/2))$ for every real $s \ge 40$ (`HalfLine40.riesz_S2_halfline_40_to_infty_unscaled_optimal`, `riesz_S2_halfline_40_to_infty_unscaled_unique`, and `isOrtho3_{add,smul,has_inverse,bijective}`), plus a supporting uniform-radius $2^{-16}$ local uniqueness tube on $[15 + 25/512, 16]$ (`TubeCert15To16.riesz_continuous_s_15_25_512_to_16_inner_tube_ball_unique`). Verified strictly under standard axioms `[propext, Classical.choice, Quot.sound]`.
-2. **Layer 2 — Directed-Rounding `FE_UPWARD` Joint 8D C++ (`[15 + 25/512, 40]` bridge, Theorem 1.2 + `[40, 60]` hardened supplementary overlap):** Unbroken global closure across 7 contiguous segments spanning $[15 + 25/512, 40]$ (`136,318,982` leaves, `840` certified inner-basin tiles, zero unresolved boxes) together with a 2-segment supplementary overlap on $[40, 60]$ (`45,998,670` leaves, `94` tiles, zero unresolved boxes) and two boundary-sensitivity controls — all executed on the exact final hardened binary (`joint8d_riesz.cpp`, `riesz_eval.hpp`, `rigorous_iv.hpp`; GCC 15.3.0 with `-frounding-math -fno-fast-math -ffp-contract=off` on `ARM64` Linux; zero `libm` transcendental enclosures and strictly NaN-propagating `iv_fmax_nan`/`iv_fmin_nan`; noting candidly that GCC ignores `#pragma STDC FENV_ACCESS ON` and documents `-frounding-math` as experimental, mitigated by persistent per-thread `FE_UPWARD` with zero rounding-mode toggles). The exact shared evaluators in `cpp/riesz_eval.hpp` are tested by `220,000` randomized 200-bit `flint.arb` automatic-differentiation containment checks across `22,000` unique records — including `56,000` box interval Hessian $\nabla_v^2 F_k$ entries, `56,000` midpoint Hessian entries, and `14,000` $\partial_k \nabla_v F_k$ entries — plus `20/20` deterministic edge-case guards and `8/8` 1-ULP outward-rounding `fesetround` barrier guards (`0` skipped, `0` violations, archived in `logs/arb_check.log`), and cross-checked unoptimized (`-O0 -frounding-math -fno-fast-math -ffp-contract=off`, `logs/crosscheck_O0.log`), reproducing `[15 + 25/512, 16]` bit-for-bit identically (`7,011,756` leaves, `OPEN=0`).
-3. **Layer 3 — External Preprint (`(0, 15 + 25/512)`):** R. E. Schwartz, `arXiv:2301.05090v4` (September 2026) and companion preprint (November 2024), invoked only in Corollary 1.3.
+The main theorem certified across Layers 1 and 2 establishes global optimality and uniqueness for all $`s \ge 15 + 25/512`$ (with equality iff $`P`$ is congruent to $`\mathrm{FP}(q^*(s/2))`$ modulo $`O(3) \times S_5`$):
 
-## Archive Contents
+```math
+E_s\bigl(\mathrm{FP}(q^*(s/2))\bigr) \;\le\; E_s(P) := \sum_{0 \le i < j < 5} \lVert p_i - p_j \rVert_2^{-s} \qquad \bigl(\forall\, P \in (S^2)^5,\; s \ge 15 + \tfrac{25}{512}\bigr).
+```
 
-- `paper/main.tex` and `paper/main.pdf`: Complete manuscript (compiled in UTC with zero LaTeX errors, zero warnings, and zero overfull/underfull hboxes), including verbatim Lean definitions (including `exists_unique_qStar`, `squarePyramid_pairwise_ne`, `fpCP`, `NonColliding7`, `FkStereo7`) and headline theorem signatures in Appendix B and certified rational enclosures in Appendix C.
-- `paper/figs/fig1_phase_diagram.pdf` .. `fig4_joint8d_and_kernel_scaling.pdf`: Deterministic vector PDF figures generated by `make_figs.py`.
-- `lean/`: Self-contained Lean `v4.36.0` package `RieszContinuousS` (pinned Mathlib commit `fc4f59e577feb1a4956671bc04ac18aaaf8cd842`, zero `.lake/build` artifacts). `RieszContinuousS.Audit` runs a meta-level `Lean.collectAxioms` traversal of the kernel environment across all 38 audited declarations confirming strictly `[propext, Classical.choice, Quot.sound]` (and `[propext]` for pure kernel tile checks), with zero `sorry` and zero `native_decide`.
-- `cpp/`: Directed-rounding `FE_UPWARD` C++ prover (`joint8d_riesz.cpp`, shared evaluators `riesz_eval.hpp`, interval header `rigorous_iv.hpp`, `Makefile`), randomized test generators (`test_rigorous_iv.cpp`, `test_v4_derivs_arb.cpp`), and 200-bit `Arb` automatic-differentiation cross-checkers (`verify_against_arb.py`, `verify_v4_derivs_arb.py`).
-- `logs/`: Archived execution logs for `[15+25/512, 16]`, `[16, 40]`, `[40, 60]`, boundary-sensitivity controls, unoptimized `-O0` cross-check (`crosscheck_O0.log`), 200-bit `Arb` AD + 1-ULP checks (`arb_check.log`), and the 38-declaration Lean axiom audit (`lean_clean_audit.log`).
-- `THEOREM_MAP.json`: Machine-readable index mapping each theorem to its verification layer, Lean declaration(s), verified axioms, and computational artifacts.
-- `verify.py` and `test_verify_negative.py`: Standalone optimization-safe (`python3 -B -O`, zero bare `assert`s) verifier (7 offline gates + optional live `--run-arb` gate; prints active numeric precision on stdout and works cleanly both with and without `python-flint`) and 14-case fault-injection negative test suite.
-- `verify_results.json`, `BUILD_RECEIPT.log`, `MANIFEST.json`, and `SHA256SUMS.txt`: Machine-readable verification summary, build receipt, inventory, and SHA-256 checksums.
+See [THEOREM_MAP.json](THEOREM_MAP.json) for full declaration-level mappings and [paper/main.pdf](paper/main.pdf) Sections 2–6 for complete proofs.
 
-## Reproducibility
+## Quick Start / Reproduce
+
+Requires Python 3 (optional `python-flint` for live Arb replay), a C++17 compiler with IEEE-754 directed rounding, and `elan` / Lean `v4.36.0` (pinned Mathlib `fc4f59e577`).
 
 ```bash
-# 1. Verify cryptographic bundle integrity
+# 1. Verify bundle checksums
 sha256sum -c SHA256SUMS.txt
 
-# 2. Run standalone verification gates and 14 fault-injection negative tests
-python3 -B -O verify.py --run-arb --json-out verify_results.out.json
+# 2. Run verification gates (+ optional live Arb & replay) and 17 negative tests
+python3 -B -O verify.py --run-arb --run-arb-replay --json-out verify_results.out.json
 python3 -B -O test_verify_negative.py
 
-# 3. Compile directed-rounding C++ prover and run 20 edge guards + 220,000 200-bit Arb AD checks
-cd cpp && make all check-arb
+# 3. Compile C++ prover, run 220,000 200-bit Arb AD checks, and replay [15+25/512, 16] cert
+cd cpp && make all check-arb replay-arb
 
-# 4. Build Lean 4.36.0 formalization and run compile-time 38-declaration axiom gate
+# 4. Build Lean v4.36.0 package and run 38-declaration axiom audit
 cd ../lean && lake build RieszContinuousS.Audit
-
-# 5. Recompile manuscript PDF in UTC
-cd ../paper && TZ=UTC SOURCE_DATE_EPOCH=0 FORCE_SOURCE_DATE=1 pdflatex main.tex
 ```
+
+Expected outcome (recorded in [BUILD_RECEIPT.log](BUILD_RECEIPT.log)): `11/11` verification gates pass (`verify.py --run-arb --run-arb-replay`), `17/17` fault-injection tests are rejected (`test_verify_negative.py`), and `RieszContinuousS.Audit` certifies all 38 declarations under standard axioms only.
+
+## Repository Layout
+
+- `paper/main.tex`, `paper/main.pdf`, `paper/figs/fig1..fig4.pdf` — 36-page manuscript and 4 vector PDF figures (`make_figs.py`).
+- `assets/overview.png` — Preview rendering of Figure 1 (`paper/figs/fig1_phase_diagram.pdf`).
+- `lean/` — Standalone Lean `v4.36.0` package `RieszContinuousS` (45 `.lean` files, pinned Mathlib `fc4f59e577`, 38-declaration `Audit.lean`).
+- `cpp/` — Directed-rounding C++ prover (`joint8d_riesz.cpp`, `riesz_eval.hpp`, `rigorous_iv.hpp`), AD test harnesses, and pure-Python 200-bit `flint.arb` certificate replayer (`replay_15_to_16_arb.py`).
+- `logs/` — Bridge execution logs, Clang 22.1.8 & GCC `-O0` cross-checks, 200-bit Arb AD/replay logs, Lean audit log, and exported hex certificate (`cert_15_to_16_arb.txt`).
+- `verify.py`, `test_verify_negative.py`, `verify_results.json` — Verification suite (`-B -O`-safe) and 17-case fault-injection suite.
+- `THEOREM_MAP.json`, `BUILD_RECEIPT.log`, `MANIFEST.json`, `SHA256SUMS.txt` — Theorem map, build receipt, inventory, and checksums.
+
+## Verification Scope & Trust Boundary
+
+- **Layer 1 — Lean `v4.36.0` kernel (`RieszContinuousS`):** Machine-checks Theorem 1.1 on $`[40, \infty)`$ (`HalfLine40.riesz_S2_halfline_40_to_infty_unscaled_{optimal,unique}`) and Proposition 6.3's $`2^{-16}`$-radius local tube on $`[15 + 25/512, 16]`$ (`TubeCert15To16.lean`) with `0 sorry`, `0 native_decide`, and strictly `[propext, Classical.choice, Quot.sound]`.
+- **Layer 2 — Multi-backend bridge (`[15 + 25/512, 40]`):** Replayed bit-for-bit across all 7 segments under **Clang 22.1.8** (`#pragma STDC FENV_ACCESS ON`, `logs/crosscheck_clang22.log`) and GCC `-O0` (`logs/crosscheck_O0.log`), checked by `220,000` 200-bit `flint.arb` AD evaluations, and replayed in pure-Python 200-bit `flint.arb` on $`[15 + 25/512, 16]`$ (`256/256` tube tiles, `min_gersh = 0.042907 > 0`, `20,080` leaves, `0` violations).
+- **Layer 3 — External dependency (Corollary 1.3 only):** Theorems 1.1 and 1.2 are 100% independent of Schwartz (`arXiv:2301.05090v4`); Corollary 1.3 is explicitly conditional on Schwartz's classification on $`(0, 15 + 25/512)`$. See [THEOREM_MAP.json](THEOREM_MAP.json).
+
+## Citation & Provenance
+
+```bibtex
+@misc{whetstone2026riesz5pt,
+  author = {Whetstone Math},
+  title  = {Square-Pyramid Optimality for the Five-Point Riesz Energy on the Two-Sphere for All Exponents $s \ge 15 + 25/512$: Formalized Analytic Tail and Computer-Assisted Bridge},
+  year   = {2026},
+  month  = dec,
+  note   = {Companion archive riesz-5pt-all-s-v5; contact: whetstone@outside-context.dev}
+}
+```
+
+**Authorship and AI Assistance:** The analytic estimates, Lean 4 formalization, C++ solver, independent `Arb` replayer, and manuscript text were generated primarily by AI mathematical-reasoning and formal-verification workflows under human direction and review. Every load-bearing claim is structured for independent machine verification via the commands above.
+
+Released under the MIT License.
